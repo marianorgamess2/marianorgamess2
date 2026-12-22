@@ -240,6 +240,6 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         std::snprintf(message, messageSize, "JNI: DestroyJavaVM returned %d", int(destroyResult));
         return false;
     }
-    report(message, messageSize, "JAVA 25 + JNI OK - SDL3/MESA/LWJGL GAME BACKEND STILL REQUIRED");
+    report(message, messageSize, "JAVA 25 + JNI OK - GRAPHICS PORTS PACKAGED, NOT GAME-TESTED");
     return true;
 }
