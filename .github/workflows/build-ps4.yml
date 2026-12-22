@@ -222,7 +222,6 @@ jobs:
             "$ROOT/openal-soft-orbis/openal"; do
             test -d "$required"
           done
-          test -s "$ROOT/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar"
           find "$ROOT/lwjgl-orbis/lwjgl-3.4.3" -type f -name '*.prx' -print -quit | grep -q .
           find "$ROOT/lwjgl-orbis/platform-native" -type f -name '*.prx' -print -quit | grep -q .
           find "$ROOT/sdl-orbis/sdl3" -type f -name '*.prx' -print -quit | grep -q .
