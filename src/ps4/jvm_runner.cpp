@@ -173,14 +173,23 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
     std::string javaHome = std::string("-Djava.home=") + JAVA_HOME;
     std::string userDir = std::string("-Duser.dir=") + GAME_HOME;
     std::string tempDir = std::string("-Djava.io.tmpdir=") + TEMP_HOME;
-    std::string libraryPath = std::string("-Djava.library.path=") + JAVA_HOME + "/lib";
-    JavaVMOption options[6] {};
+    const std::string nativePaths =
+        "/app0/assets/graphics/lwjgl-orbis/lwjgl-3.4.3:"
+        "/app0/assets/graphics/lwjgl-orbis/freetype-3.4.3:"
+        "/app0/assets/graphics/lwjgl-orbis/spirv-3.4.3:"
+        "/app0/assets/graphics/lwjgl-orbis/vma-3.4.3:"
+        "/app0/assets/graphics/lwjgl-orbis/platform-native:"
+        "/app0/assets/graphics/sdl-orbis/sdl3:"
+        "/app0/assets/graphics/openal-soft-orbis/openal:";
+    std::string libraryPath = std::string("-Djava.library.path=") + nativePaths + JAVA_HOME + "/lib";
+    std::string lwjglPath = std::string("-Dorg.lwjgl.librarypath=") + nativePaths;
+    JavaVMOption options[7] {};
     const char* values[] = {classPath.c_str(), javaHome.c_str(), userDir.c_str(),
-                            tempDir.c_str(), libraryPath.c_str(), "-Xmx512m"};
-    for (int i = 0; i < 6; ++i) options[i].optionString = const_cast<char*>(values[i]);
+                            tempDir.c_str(), libraryPath.c_str(), lwjglPath.c_str(), "-Xmx512m"};
+    for (int i = 0; i < 7; ++i) options[i].optionString = const_cast<char*>(values[i]);
     JavaVMInitArgs args {};
     args.version = JNI_VERSION_1_8;
-    args.nOptions = 6;
+    args.nOptions = 7;
     args.options = options;
     args.ignoreUnrecognized = JNI_FALSE;
 
