@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/build-ps4.yml"
       - "src/ps4/**"
+      - "src/bootstrap/**"
       - "src/core/**"
       - "src/core/Cargo.toml"
       - "README.md"
@@ -28,6 +29,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld llvm-18 cmake ninja-build python3 curl dpkg-dev file
+
+      - name: Set up host JDK 25 for JNI headers and bootstrap
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Compile Java bootstrap for the Orbis JVM smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/out/java-bootstrap/classes"
+          javac --release 17 -d "$GITHUB_WORKSPACE/out/java-bootstrap/classes" \
+            "$GITHUB_WORKSPACE/src/bootstrap/HorizonBootstrap.java"
+          jar --create --file "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar" \
+            -C "$GITHUB_WORKSPACE/out/java-bootstrap/classes" .
+          jar --list --file "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar"
 
       - name: Download and verify Orbis SDK bundle
         run: |
@@ -52,7 +70,9 @@ jobs:
             -G Ninja \
             -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
             -DCMAKE_AR="$(command -v llvm-ar)" \
-            -DCMAKE_TOOLCHAIN_FILE="$PWD/toolchain/orbis-sdk.cmake"
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/toolchain/orbis-sdk.cmake" \
+            -DJAVA25_INCLUDE_DIR="$JAVA_HOME/include" \
+            -DJAVA25_PLATFORM_INCLUDE_DIR="$JAVA_HOME/include/linux"
           cmake --build "$GITHUB_WORKSPACE/build-ps4" --parallel 2
           test -s "$GITHUB_WORKSPACE/build-ps4/eboot.bin"
           python3 - "$GITHUB_WORKSPACE/build-ps4/eboot.bin" <<'PY'
@@ -169,6 +189,8 @@ jobs:
               exit 1
             fi
           done
+          test -s "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar"
+          PKG_EXTRAS+=(--extra "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar:assets/bootstrap.jar")
           test -d "$HORIZON_JAVA25_ROOT"
           JAVA25_FILES=0
           while IFS= read -r -d '' file; do
@@ -195,6 +217,7 @@ jobs:
           # Validate the actual mandatory application metadata and icon.
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/param.sfo"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/icon0.png"
+          test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/bootstrap.jar"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/server/libjvm.prx"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/modules"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/orbis-modules.list"
