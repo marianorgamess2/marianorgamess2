@@ -12,6 +12,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <cerrno>
+#include <cmath>
 #include <string>
 
 namespace {
@@ -38,6 +39,11 @@ bool cursorVisible = true;
 int nativePadHandle = -1;
 bool nativeUserServiceReady = false;
 bool nativeTouching = false;
+bool nativeTouchClickDown = false;
+bool renameProfileMode = false;
+char profileNameBuffer[32] = {};
+int targetFps = 60;
+Uint32 lastFrameAt = 0;
 int nativeTouchWidth = 1920, nativeTouchHeight = 943;
 float selectionPulse = 0.0f;
 bool importScanned = false;
@@ -376,11 +382,23 @@ void fill(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
     SDL_Rect rect{x,y,w,h};
     SDL_RenderFillRect(r, &rect);
 }
+void roundedFill(SDL_Renderer* r, int x, int y, int w, int h, int radius, SDL_Color c) {
+    radius = std::max(0, std::min(radius, std::min(w, h) / 2));
+    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
+    for (int row=0; row<h; ++row) {
+        int inset=0;
+        if(row<radius || row>=h-radius) {
+            const float dy=row<radius?float(radius-row)-0.5f:float(row-(h-radius))+0.5f;
+            inset=radius-static_cast<int>(std::sqrt(std::max(0.0f,float(radius*radius)-dy*dy)));
+        }
+        SDL_Rect line{x+inset,y+row,std::max(0,w-inset*2),1}; SDL_RenderFillRect(r,&line);
+    }
+}
 
 void back();
 
 void change(int delta) {
-    const int count = screen == Screen::Home ? 3 : (screen == Screen::Settings ? 2 : 1);
+    const int count = screen == Screen::Home ? 3 : (screen == Screen::Settings ? 4 : 1);
     const int next = std::max(0, std::min(count - 1, selected + delta));
     if (next != selected) selectionPulse = 1.0f;
     selected = next;
@@ -391,7 +409,25 @@ void cycleSection(int delta) {
     int current=0; for(int i=0;i<5;++i) if(sections[i]==screen) current=i;
     setScreen(sections[(current+delta+5)%5]);
 }
+void beginRenameProfile() {
+    std::snprintf(profileNameBuffer,sizeof(profileNameBuffer),"%s",localProfiles[activeLocalProfile]);
+    renameProfileMode=true; SDL_StartTextInput();
+    std::snprintf(importStatus,sizeof(importStatus),"TYPE PROFILE NAME - ENTER TO SAVE");
+}
+void finishRenameProfile(bool save) {
+    if(save && profileNameBuffer[0]) {
+        bool valid=true;
+        for(size_t i=0;profileNameBuffer[i];++i) {
+            const char c=profileNameBuffer[i];
+            if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c==' '||c=='_'||c=='-')) valid=false;
+        }
+        if(valid) { std::snprintf(localProfiles[activeLocalProfile],sizeof(localProfiles[0]),"%s",profileNameBuffer); saveLocalProfiles(); std::snprintf(importStatus,sizeof(importStatus),"PROFILE NAME SAVED"); }
+        else std::snprintf(importStatus,sizeof(importStatus),"USE LETTERS NUMBERS SPACE _ OR -");
+    }
+    renameProfileMode=false; SDL_StopTextInput();
+}
 void confirm() {
+    if(renameProfileMode){finishRenameProfile(true);return;}
 #ifdef HORIZON_UI_ONLY
     if (screen == Screen::Home && selected == 2) addLocalProfile();
     else std::snprintf(importStatus, sizeof(importStatus), "UI TEST BUILD - MINECRAFT START DISABLED");
@@ -405,7 +441,10 @@ void confirm() {
         else addLocalProfile();
     } else if(screen==Screen::Import) importDetectedFolder();
     else if(screen==Screen::Settings) {
-        if(selected==0){setScreen(Screen::Import);scanForMinecraft();} else back();
+        if(selected==0){setScreen(Screen::Import);scanForMinecraft();}
+        else if(selected==1){targetFps=targetFps==60?30:60;std::snprintf(importStatus,sizeof(importStatus),"FRAME LIMIT SET TO %d FPS",targetFps);}
+        else if(selected==2)beginRenameProfile();
+        else back();
     } else std::snprintf(importStatus,sizeof(importStatus),"CONTENT BACKEND NOT CONNECTED YET");
 #endif
 }
@@ -434,6 +473,7 @@ void activateAt(int x,int y) {
         std::snprintf(importStatus,sizeof(importStatus),"MICROSOFT SIGN-IN NOT IMPLEMENTED");
         return;
     }
+    if(x<270&&y>=465&&y<495){beginRenameProfile();return;}
     if(screen==Screen::Home&&x>=290&&x<890&&y>=420&&y<558){selected=std::max(0,std::min(2,(y-420)/46));confirm();}
     else if(screen==Screen::Import&&x>=290&&y>=235&&y<565)confirm();
     else if(screen==Screen::Settings&&x>=290&&y>=280&&y<470){selected=std::max(0,std::min(1,(y-300)/90));confirm();}
@@ -575,7 +615,7 @@ int main(int, char**) {
     }
 
     SDL_Window* window = SDL_CreateWindow("Launcher UI TEST", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, W, H, 0);
+        SDL_WINDOWPOS_CENTERED, W, H, SDL_WINDOW_FULLSCREEN_DESKTOP);
     if (!window) {
         std::printf("Horizon window failed: %s\n", SDL_GetError());
         SDL_Quit();
@@ -620,7 +660,19 @@ int main(int, char**) {
                 introActive = false;
                 continue;
             }
+            if(renameProfileMode && e.type==SDL_TEXTINPUT) {
+                size_t used=std::strlen(profileNameBuffer);
+                if(used+std::strlen(e.text.text)<sizeof(profileNameBuffer))
+                    std::strncat(profileNameBuffer,e.text.text,sizeof(profileNameBuffer)-used-1);
+                continue;
+            }
             if (e.type == SDL_KEYDOWN) {
+                if(renameProfileMode) {
+                    if(e.key.keysym.sym==SDLK_BACKSPACE){size_t n=std::strlen(profileNameBuffer);if(n)profileNameBuffer[n-1]=0;}
+                    else if(e.key.keysym.sym==SDLK_RETURN)finishRenameProfile(true);
+                    else if(e.key.keysym.sym==SDLK_ESCAPE)finishRenameProfile(false);
+                    continue;
+                }
                 switch (e.key.keysym.sym) {
                     case SDLK_UP: change(-1); break;
                     case SDLK_DOWN: change(1); break;
@@ -663,21 +715,23 @@ int main(int, char**) {
         if (nativePadHandle >= 0) {
             OrbisPadData padData{};
             if (scePadReadState(nativePadHandle, &padData) == 0 && padData.connected) {
-                const bool touching = padData.touch.fingers > 0;
-                if (touching) {
-                    cursorTargetX = std::max(0.0f, std::min(float(W - 1),
-                        float(padData.touch.touch[0].x) * W / float(nativeTouchWidth)));
-                    cursorTargetY = std::max(0.0f, std::min(float(H - 1),
-                        float(padData.touch.touch[0].y) * H / float(nativeTouchHeight)));
-                    cursorVisible = true;
-                    if (!nativeTouching)
-                        activateAt(static_cast<int>(cursorTargetX), static_cast<int>(cursorTargetY));
+                const bool touching=padData.touch.fingers>0;
+                if(touching) {
+                    cursorTargetX=std::max(0.0f,std::min(float(W-1),float(padData.touch.touch[0].x)*W/float(nativeTouchWidth)));
+                    cursorTargetY=std::max(0.0f,std::min(float(H-1),float(padData.touch.touch[0].y)*H/float(nativeTouchHeight)));
+                    cursorVisible=true;
                 }
-                nativeTouching = touching;
+                const bool touchClick=(padData.buttons & ORBIS_PAD_BUTTON_TOUCH_PAD)!=0;
+                if(touchClick&&!nativeTouchClickDown)activateAt(static_cast<int>(cursorX),static_cast<int>(cursorY));
+                nativeTouchClickDown=touchClick;
+                nativeTouching=touching;
             }
         }
         render(renderer, window);
-        SDL_Delay(16);
+        const Uint32 frameMs=targetFps==60?16u:33u;
+        const Uint32 elapsed=SDL_GetTicks()-lastFrameAt;
+        if(elapsed<frameMs)SDL_Delay(frameMs-elapsed);
+        lastFrameAt=SDL_GetTicks();
     }
     if (nativePadHandle >= 0) scePadClose(nativePadHandle);
     if (nativeUserServiceReady) sceUserServiceTerminate();
