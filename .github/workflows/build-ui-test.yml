@@ -123,7 +123,7 @@ jobs:
             --icon "$GITHUB_WORKSPACE/out-ui-test/icon0.png" \
             --sdk "$OO_PS4_TOOLCHAIN" \
             "${PKG_EXTRAS[@]}"
-          PKG="$GITHUB_WORKSPACE/out-ui-test/IV0000-HZON00002_00-HORIZONUITEST0.pkg"
+          PKG="$GITHUB_WORKSPACE/out-ui-test/IV0000-HZON00002_00-HORIZONUITEST000.pkg"
           test -s "$PKG"
           test -s "$GITHUB_WORKSPACE/out-ui-test/pkg-stage/sce_sys/param.sfo"
           test -s "$GITHUB_WORKSPACE/out-ui-test/pkg-stage/sce_sys/icon0.png"
@@ -138,6 +138,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: launcher-ui-test-ps4
-          path: out-ui-test/IV0000-HZON00002_00-HORIZONUITEST0.pkg
+          path: out-ui-test/IV0000-HZON00002_00-HORIZONUITEST000.pkg
           if-no-files-found: error
           retention-days: 14
