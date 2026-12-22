@@ -72,14 +72,7 @@ bool configureAndInitialize(int32_t module, const char* label, char* message, st
     return true;
 }
 
-bool validModuleName(const char* name) {
-    if (!name || !*name || std::strlen(name) > 80) return false;
-    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(name); *p; ++p)
-        if (!(std::isalnum(*p) || *p == '_' || *p == '-')) return false;
-    return true;
-}
-
-bool loadJdkModules(char* message, std::size_t size, int32_t& jvmHandle) {
+bool loadJdkVm(char* message, std::size_t size, int32_t& jvmHandle) {
     const std::string jvmPath = std::string(JAVA_HOME) + "/lib/server/libjvm.prx";
     if (!fileExists(jvmPath.c_str())) {
         report(message, size, "JNI: libjvm.prx is missing");
@@ -90,54 +83,16 @@ bool loadJdkModules(char* message, std::size_t size, int32_t& jvmHandle) {
         std::snprintf(message, size, "JNI: cannot load libjvm.prx (0x%x)", unsigned(jvmHandle));
         return false;
     }
-    if (!configureAndInitialize(jvmHandle, "libjvm", message, size)) return false;
-
-    const std::string listPath = std::string(JAVA_HOME) + "/lib/orbis-native-modules.list";
-    FILE* list = std::fopen(listPath.c_str(), "rb");
-    if (!list) {
-        report(message, size, "JNI: cannot open lib/orbis-native-modules.list");
-        return false;
-    }
-    char name[128];
-    while (std::fgets(name, sizeof(name), list)) {
-        name[std::strcspn(name, "\r\n")] = '\0';
-        if (!name[0]) continue;
-        if (!validModuleName(name)) {
-            std::fclose(list);
-            report(message, size, "JNI: invalid module name in runtime list");
-            return false;
-        }
-        const std::string path = std::string(JAVA_HOME) + "/lib/lib" + name + ".so";
-        if (!fileExists(path.c_str())) {
-            std::fclose(list);
-            std::snprintf(message, size, "JNI: missing runtime module lib%s.so", name);
-            return false;
-        }
-        const int32_t handle = loadModule(path);
-        if (handle < 0) {
-            std::fclose(list);
-            std::snprintf(message, size, "JNI: cannot load lib%s.so (0x%x)", name, unsigned(handle));
-            return false;
-        }
-        if (!configureAndInitialize(handle, name, message, size)) {
-            std::fclose(list);
-            return false;
-        }
-    }
-    const bool readOk = !std::ferror(list);
-    std::fclose(list);
-    if (!readOk) {
-        report(message, size, "JNI: error reading runtime module list");
-        return false;
-    }
-    return true;
+    // The JDK's wrapped dlopen loads libjava/libnet/etc. on demand and runs
+    // each PRX's runtime configuration and initializers itself.
+    return configureAndInitialize(jvmHandle, "libjvm", message, size);
 }
 }
 
 bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
     if (!directoryExists(JAVA_HOME) || !fileExists(BOOTSTRAP_JAR) ||
         !fileExists((std::string(JAVA_HOME) + "/lib/modules").c_str()) ||
-        !fileExists((std::string(JAVA_HOME) + "/lib/orbis-native-modules.list").c_str())) {
+        !fileExists((std::string(JAVA_HOME) + "/lib/orbis-modules.list").c_str())) {
         report(message, messageSize, "JNI: Java 25 runtime or bootstrap JAR is missing");
         return false;
     }
@@ -146,21 +101,9 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         return false;
     }
 
-    // The two OpenOrbis compatibility modules are staged in the application package.
-    for (const char* path : {"/app0/sce_module/libc.prx", "/app0/sce_module/libSceFios2.prx"}) {
-        if (!fileExists(path)) {
-            std::snprintf(message, messageSize, "JNI: package module missing: %s", path);
-            return false;
-        }
-        const int32_t handle = loadModule(path);
-        if (handle < 0) {
-            std::snprintf(message, messageSize, "JNI: cannot load package module %s (0x%x)", path, unsigned(handle));
-            return false;
-        }
-    }
-
     int32_t jvmHandle = -1;
-    if (!loadJdkModules(message, messageSize, jvmHandle)) return false;
+    if (!loadJdkVm(message, messageSize, jvmHandle)) return false;
+
 
     using CreateVm = jint (JNICALL *)(JavaVM**, void**, void*);
     const auto createVm = resolve<CreateVm>(jvmHandle, "JNI_CreateJavaVM");
