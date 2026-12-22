@@ -4,6 +4,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <string>
 
 namespace {
 constexpr int W = 1280;
@@ -12,6 +15,79 @@ enum class Screen { Home, Import, Settings };
 int selected = 0;
 Screen screen = Screen::Home;
 bool running = true;
+bool importScanned = false;
+bool importFound = false;
+char importStatus[128] = "PRESS IMPORT TO SEARCH";
+char importPath[1024] = {};
+
+bool isDirectory(const std::string& path) {
+    struct stat st {};
+    return lstat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+bool hasMinecraftLayout(const std::string& path) {
+    const char* required[] = {"assets", "libraries", "versions"};
+    for (const char* name : required) {
+        std::string child = path + "/" + name;
+        if (!isDirectory(child)) return false;
+    }
+    return true;
+}
+
+bool checkCandidate(const std::string& path, const char* name) {
+    if ((std::strcmp(name, ".minecraft") == 0 ||
+         std::strcmp(name, "minecraftps4") == 0) && hasMinecraftLayout(path)) {
+        std::snprintf(importPath, sizeof(importPath), "%s", path.c_str());
+        return true;
+    }
+    return false;
+}
+
+bool searchDirectory(const std::string& path, int depth, int& visited) {
+    if (depth < 0 || visited >= 30000) return false;
+    DIR* dir = opendir(path.c_str());
+    if (!dir) return false;
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(dir)) != nullptr && visited < 30000) {
+        if (std::strcmp(entry->d_name, ".") == 0 ||
+            std::strcmp(entry->d_name, "..") == 0) continue;
+        ++visited;
+        std::string child = path + "/" + entry->d_name;
+        struct stat st {};
+        if (lstat(child.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+        if (checkCandidate(child, entry->d_name)) {
+            closedir(dir);
+            return true;
+        }
+        if (depth > 0 && searchDirectory(child, depth - 1, visited)) {
+            closedir(dir);
+            return true;
+        }
+    }
+    closedir(dir);
+    return false;
+}
+
+void scanForMinecraft() {
+    importScanned = true;
+    importFound = false;
+    importPath[0] = '\\0';
+    std::snprintf(importStatus, sizeof(importStatus), "SEARCHING DATA AND USB");
+    const char* roots[] = {
+        "/data/pkg", "/data", "/mnt/usb0", "/mnt/usb1",
+        "/mnt/usb2", "/mnt/usb3", "/mnt/usb4"
+    };
+    for (const char* root : roots) {
+        if (!isDirectory(root)) continue;
+        int visited = 0;
+        if (searchDirectory(root, 5, visited)) {
+            importFound = true;
+            std::snprintf(importStatus, sizeof(importStatus), "MINECRAFT FOLDER FOUND");
+            return;
+        }
+    }
+    std::snprintf(importStatus, sizeof(importStatus), "NOT FOUND - CHECK FOLDER CONTENTS");
+}
 
 const uint8_t* glyph(char c) {
     static const uint8_t blank[7] = {};
@@ -66,7 +142,7 @@ void change(int delta) {
 }
 void confirm() {
     if (screen == Screen::Home) {
-        if (selected == 1) screen = Screen::Import;
+        if (selected == 1) { screen = Screen::Import; scanForMinecraft(); }
         else if (selected == 2) screen = Screen::Settings;
     }
 }
@@ -104,6 +180,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,120,325,"USB ZIP IMPORT",3,{74,190,255,255});
         text(r,120,390,"NEXT: CONNECT THE ZIP IMPORTER TO THIS SCREEN",2,{235,242,255,255});
         text(r,120,445,"REQUIRED: ASSETS  LIBRARIES  VERSIONS",2,{150,174,198,255});
+        text(r,120,485,importStatus,2,importFound?SDL_Color{100,220,160,255}:SDL_Color{255,197,95,255});
+        if (importFound) text(r,120,525,"FOLDER DETECTED - IMPORT EXTRACTION NOT READY",1,{150,174,198,255});
         text(r,84,650,"CIRCLE OR ESC  BACK",2,{130,154,180,255});
     } else {
         text(r,84,205,"SETTINGS",3,{235,242,255,255});
