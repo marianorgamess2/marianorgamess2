@@ -154,6 +154,21 @@ jobs:
                       raise SystemExit(f"broken runtime symlink: {path}")
           print("Java 25 runtime paths and symlinks validated")
           PY
+          # Horizon's safe copier accepts regular files/directories only. Materialize
+          # validated in-root file symlinks before packaging the runtime tree.
+          python3 - "$RUNTIME_ROOT" <<'PY'
+          import pathlib, shutil, sys
+          root = pathlib.Path(sys.argv[1]).resolve()
+          links = [p for p in root.rglob("*") if p.is_symlink()]
+          for link in links:
+              target = link.resolve(strict=True)
+              if not target.is_file() or root not in target.parents:
+                  raise SystemExit(f"unsupported Java runtime symlink: {link}")
+              data = target.read_bytes()
+              link.unlink()
+              link.write_bytes(data)
+          print(f"Materialized {len(links)} Java runtime file symlinks")
+          PY
           curl -fL --retry 3 \
             "https://raw.githubusercontent.com/CyreneLauncher/orbis-openjdk/82edc43c2020f675d44d133d6f27f5d28e675be9/LICENSE" \
             -o "$RUNTIME_ROOT/OPENJDK-LICENSE.txt"
