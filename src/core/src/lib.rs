@@ -86,7 +86,7 @@ fn inspect_archive<R: io::Read + io::Seek>(archive: &mut ZipArchive<R>) -> Resul
             Some(Component::Normal(p)) => p.to_string_lossy().into_owned(),
             _ => return Err(ImportError::UnsafePath),
         };
-        if first != ".minecraft" { continue; }
+        if first != ".minecraft" && first != "minecraftps4" { continue; }
         if let Some(existing) = &root {
             if existing != &first { return Err(ImportError::UnsafePath); }
         } else { root = Some(first); }
@@ -115,7 +115,7 @@ fn inspect_archive<R: io::Read + io::Seek>(archive: &mut ZipArchive<R>) -> Resul
     if !libraries { return Err(ImportError::MissingRequiredDirectory("libraries")); }
     if !versions { return Err(ImportError::MissingRequiredDirectory("versions")); }
     Ok(ArchiveReport {
-        minecraft_root: ".minecraft".into(),
+        minecraft_root: root.clone().unwrap_or_else(|| ".minecraft".into()),
         entries: archive.len(),
         uncompressed_bytes: total,
         has_assets: assets,
@@ -143,10 +143,12 @@ pub fn import_zip(zip_path: impl AsRef<Path>, destination: impl AsRef<Path>) -> 
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
         let relative = safe_relative_path(entry.name())?;
-        if relative.components().next() != Some(Component::Normal(std::ffi::OsStr::new(".minecraft"))) {
-            continue;
-        }
-        let output = destination.join(&relative);
+        let root_name = match relative.components().next() {
+            Some(Component::Normal(name)) if name == ".minecraft" || name == "minecraftps4" => name,
+            _ => continue,
+        };
+        let inner = relative.strip_prefix(root_name).map_err(|_| ImportError::UnsafePath)?;
+        let output = destination.join(".minecraft").join(inner);
         if entry.is_dir() {
             fs::create_dir_all(&output)?;
             continue;
@@ -186,6 +188,21 @@ mod tests {
         let out = temp.path().join("usb-import");
         let report = import_zip(&archive, &out).unwrap();
         assert!(report.has_assets && report.has_libraries && report.has_versions);
+        assert_eq!(fs::read(out.join(".minecraft/assets/indexes/test.json")).unwrap(), b"{}");
+    }
+
+    #[test]
+    fn imports_minecraftps4_root_into_standard_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let archive = temp.path().join("minecraftps4.zip");
+        make_zip(&archive, &[
+            ("minecraftps4/assets/indexes/test.json", b"{}"),
+            ("minecraftps4/libraries/example.jar", b"library"),
+            ("minecraftps4/versions/1.20/1.20.json", b"{}"),
+        ]);
+        let out = temp.path().join("usb-import");
+        let report = import_zip(&archive, &out).unwrap();
+        assert_eq!(report.minecraft_root, "minecraftps4");
         assert_eq!(fs::read(out.join(".minecraft/assets/indexes/test.json")).unwrap(), b"{}");
     }
 
