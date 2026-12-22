@@ -39,3 +39,15 @@ A successful GitHub Actions build proves compilation and packaging only. The red
 - A touchpad tap/click should activate the item under the cursor. Keep Cross as confirm and Circle as back. D-pad/analog navigation must remain fully usable, and keyboard/mouse support should not regress.
 - Avoid pretending a standard SDL2 mouse event automatically represents the DS4 touchpad. Verify the actual Orbis/SDL input event path and button mapping on hardware before marking touchpad support complete.
 - Keep animations frame-time based, not frame-count based; cap the UI frame rate and avoid allocations, expensive blur, and unnecessary full-screen redraw effects. The intro must not block startup or input.
+
+
+## Implemented first UI pass (Horizon 1.16 branch)
+
+- Added a short HORIZON splash animation with fade-in/fade-out and automatic transition to the home screen; controller, keyboard, or mouse input skips it.
+- Added a lightweight selected-row motion accent and a visible on-screen pointer.
+- Added SDL2 GameController touchpad motion/down event handling. Touchpad coordinates are mapped to the 1280x720 UI and a touch-down activates the item under the pointer.
+- Kept existing D-pad/Cross/Circle and mouse controls.
+
+## Hardware verification still required
+
+The exact Orbis SDL2 build must expose SDL_CONTROLLERTOUCHPADMOTION and SDL_CONTROLLERTOUCHPADDOWN for the DualShock 4. If the port does not forward these controller events, the pointer will still render and mouse/gamepad navigation remains, but touchpad input needs a lower-level ScePad implementation. Test pointer movement, tap/click, intro skip, and controller navigation on the target PS4. The current UI is still the existing screen layout with a Horizon-inspired purple treatment; the complete HorizonMC multi-pane layout and profile manager are not implemented yet.
