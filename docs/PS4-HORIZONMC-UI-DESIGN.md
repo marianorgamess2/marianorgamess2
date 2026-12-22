@@ -30,3 +30,12 @@ Reference: https://horizonmc.app/launcher and its published launcher-window imag
 ## Validation gate
 
 A successful GitHub Actions build proves compilation and packaging only. The redesigned launcher must still be tested on a physical PS4 Slim with GoldHEN for rendering, controller focus, import behavior, memory use, and startup stability.
+
+## Startup animation, transitions, and DualShock 4 touchpad
+
+- On cold launch, show a clean intro: fade in the wordmark "Horizon", hold briefly, then fade/slide it away into the home screen. Keep it short, skippable with Cross/Start, and never replay it when returning from a submenu.
+- Animate screen changes with lightweight fades and small position/scale transitions. Animate focused buttons with a restrained highlight/scale/underline response on focus and activation. Use a short pressed state before triggering the action where safe.
+- Implement a visible on-screen cursor driven by the DualShock 4 touchpad. Read touchpad contact and absolute touch coordinates from the PS4 pad input API (or the SDL2 joystick events only if they expose the required touch data on this Orbis build); map the touch surface to the 1280x720 UI coordinate space, clamp to bounds, and hide or dim the cursor after inactivity.
+- A touchpad tap/click should activate the item under the cursor. Keep Cross as confirm and Circle as back. D-pad/analog navigation must remain fully usable, and keyboard/mouse support should not regress.
+- Avoid pretending a standard SDL2 mouse event automatically represents the DS4 touchpad. Verify the actual Orbis/SDL input event path and button mapping on hardware before marking touchpad support complete.
+- Keep animations frame-time based, not frame-count based; cap the UI frame rate and avoid allocations, expensive blur, and unnecessary full-screen redraw effects. The intro must not block startup or input.
