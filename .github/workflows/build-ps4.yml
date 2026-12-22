@@ -24,7 +24,7 @@ jobs:
       - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld cmake ninja-build python3 curl dpkg-dev
+          sudo apt-get install -y clang lld llvm-18 cmake ninja-build python3 curl dpkg-dev
 
       - name: Download and verify Orbis SDK bundle
         run: |
@@ -40,9 +40,14 @@ jobs:
           set -euo pipefail
           cd orbis-sdk-v1
           source ./env.sh
+          export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
+          command -v llvm-ar
+          command -v ninja
           cmake -S "$GITHUB_WORKSPACE/src/ps4" \
             -B "$GITHUB_WORKSPACE/build-ps4" \
             -G Ninja \
+            -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
+            -DCMAKE_AR="$(command -v llvm-ar)" \
             -DCMAKE_TOOLCHAIN_FILE="$PWD/toolchain/orbis-sdk.cmake"
           cmake --build "$GITHUB_WORKSPACE/build-ps4" --parallel 2
           test -s "$GITHUB_WORKSPACE/build-ps4/eboot.bin"
@@ -53,6 +58,7 @@ jobs:
           set -euo pipefail
           cd orbis-sdk-v1
           source ./env.sh
+          export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
           mkdir -p "$GITHUB_WORKSPACE/out"
           ./scripts/ps4/make-pkg.sh \
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
