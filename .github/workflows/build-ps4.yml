@@ -226,6 +226,8 @@ jobs:
           find "$ROOT/lwjgl-orbis/platform-native" -type f -name '*.prx' -print -quit | grep -q .
           find "$ROOT/sdl-orbis/sdl3" -type f -name '*.prx' -print -quit | grep -q .
           find "$ROOT/openal-soft-orbis/openal" -type f -name '*.prx' -print -quit | grep -q .
+          test -s "$ROOT/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar"
+          echo "Verified LWJGL 3.4.3 SDL3 facade adapter JAR"
           echo "HORIZON_GRAPHICS_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Orbis graphics release assets verified and staged"
 
