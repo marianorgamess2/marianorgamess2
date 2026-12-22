@@ -2,7 +2,7 @@
 
 Proyecto homebrew para PS4 14.02 + GoldHEN. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
 
-## Versión 1.02 — primera interfaz gráfica
+## Versión 1.03 — primera interfaz gráfica
 
 - [x] Repositorio y compilación en la nube.
 - [x] Código de arranque Orbis con comprobaciones básicas.
@@ -30,7 +30,7 @@ El workflow inspecciona que el ejecutable tenga el encabezado SELF esperado y qu
 
 ## Compilar
 
-En GitHub: **Actions → Build Horizon Launcher 1.01 PS4 validation → Run workflow**. Cuando termine correctamente, descargar el artefacto `horizon-launcher-1.01-ps4`.
+En GitHub: **Actions → Build Horizon Launcher 1.03 PS4 validation → Run workflow**. Cuando termine correctamente, descargar el artefacto `horizon-launcher-1.01-ps4`.
 
 Un resultado verde significa que la compilación y las comprobaciones automáticas pasaron; la compatibilidad final solo queda confirmada cuando se instala y abre en la PS4.
-\n\nLa compilación 1.02 agrega una interfaz SDL2 inicial. La compilación automática no demuestra todavía que el PKG se instale o ejecute en hardware. El paquete ahora incluye también el icono `sce_sys/icon0.png`, un archivo obligatorio en la estructura habitual de aplicaciones PS4.\n
+\n\nLa compilación 1.03 agrega una interfaz SDL2 inicial. La compilación automática no demuestra todavía que el PKG se instale o ejecute en hardware. El paquete ahora incluye también el icono `sce_sys/icon0.png`, un archivo obligatorio en la estructura habitual de aplicaciones PS4.\n
