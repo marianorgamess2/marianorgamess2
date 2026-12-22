@@ -193,6 +193,63 @@ jobs:
           echo "HORIZON_JAVA25_ROOT=$RUNTIME_ROOT" >> "$GITHUB_ENV"
           echo "Java 25 runtime staged from pinned upstream release"
 
+      - name: Download, verify and stage Minecraft 26.3 Orbis graphics ports
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/graphics-ports"
+          mkdir -p "$ROOT"
+          curl -fL --retry 3 "https://github.com/CyreneLauncher/lwjgl-orbis/releases/download/lwjgl-ac58aa74a080/lwjgl-orbis.tar.xz" -o "$ROOT/lwjgl-orbis.tar.xz"
+          echo "4642951a9519f9a1609f9abbfb8f881b43997663c3635c6d4f80c8383155484f  $ROOT/lwjgl-orbis.tar.xz" | sha256sum -c -
+          curl -fL --retry 3 "https://github.com/CyreneLauncher/sdl-orbis/releases/download/sdl-f92bd0e2edf3/sdl-orbis.tar.xz" -o "$ROOT/sdl-orbis.tar.xz"
+          echo "24e58292c7ca088454fc306ab655056bf021977bce01bccc41655ed36a59a8ae  $ROOT/sdl-orbis.tar.xz" | sha256sum -c -
+          curl -fL --retry 3 "https://github.com/CyreneLauncher/openal-soft-orbis/releases/download/openal-8de2979e367c/openal-soft-orbis.tar.xz" -o "$ROOT/openal-soft-orbis.tar.xz"
+          echo "6b5dbf91b1b95e07caa1d023503c7a5670b42c7499b8f10d1810cfd7d7b9365c  $ROOT/openal-soft-orbis.tar.xz" | sha256sum -c -
+          curl -fL --retry 3 "https://github.com/CyreneLauncher/mesa-orbis/releases/download/mesa-4c1edb141f5e/mesa-orbis-sdk.tar.xz" -o "$ROOT/mesa-orbis-sdk.tar.xz"
+          echo "a43c1882c3acdfc05bed7b3a0174ec5f452dc8fd95061522936a9b9eede77b13  $ROOT/mesa-orbis-sdk.tar.xz" | sha256sum -c -
+          python3 - "$ROOT" <<'PY'
+          import pathlib, sys, tarfile
+          root = pathlib.Path(sys.argv[1]).resolve()
+          archives = (
+              ("lwjgl-orbis.tar.xz", ("lwjgl-3.4.3", "freetype-3.4.3", "spirv-3.4.3", "vma-3.4.3", "platform-native")),
+              ("sdl-orbis.tar.xz", ("sdl3",)),
+              ("openal-soft-orbis.tar.xz", ("openal",)),
+          )
+          for archive_name, expected_dirs in archives:
+              destination = root / archive_name.removesuffix(".tar.xz")
+              destination.mkdir()
+              with tarfile.open(root / archive_name, "r:xz") as archive:
+                  members = archive.getmembers()
+                  for member in members:
+                      path = pathlib.PurePosixPath(member.name)
+                      if path.is_absolute() or ".." in path.parts or member.issym() or member.islnk():
+                          raise SystemExit(f"unsafe graphics archive member: {archive_name}:{member.name}")
+                      if not (member.isdir() or member.isfile()):
+                          raise SystemExit(f"unsupported graphics archive member: {archive_name}:{member.name}")
+                  archive.extractall(destination)
+              for name in expected_dirs:
+                  matches = list(destination.rglob(name))
+                  if not matches or not any(p.is_dir() for p in matches):
+                      raise SystemExit(f"{archive_name}: expected output directory missing: {name}")
+          print("Verified graphics release output directories:")
+          for path in sorted(root.rglob("*.prx")):
+              print(path.relative_to(root))
+          for path in sorted(root.rglob("*.jar")):
+              print(path.relative_to(root))
+          PY
+          for required in \
+            "$ROOT/lwjgl-orbis/lwjgl-3.4.3" \
+            "$ROOT/lwjgl-orbis/freetype-3.4.3" \
+            "$ROOT/lwjgl-orbis/spirv-3.4.3" \
+            "$ROOT/lwjgl-orbis/vma-3.4.3" \
+            "$ROOT/lwjgl-orbis/platform-native" \
+            "$ROOT/sdl-orbis/sdl3" \
+            "$ROOT/openal-soft-orbis/openal"; do
+            test -d "$required"
+          done
+          echo "HORIZON_GRAPHICS_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "Orbis graphics release assets verified and staged"
+
       - name: Build Horizon 1.10 PKG
         shell: bash
         run: |
@@ -216,6 +273,24 @@ jobs:
           done
           test -s "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar"
           PKG_EXTRAS+=(--extra "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar:assets/bootstrap.jar")
+          test -d "$HORIZON_GRAPHICS_ROOT"
+          for rel in \
+            lwjgl-orbis/lwjgl-3.4.3 \
+            lwjgl-orbis/freetype-3.4.3 \
+            lwjgl-orbis/spirv-3.4.3 \
+            lwjgl-orbis/vma-3.4.3 \
+            lwjgl-orbis/platform-native \
+            sdl-orbis/sdl3 \
+            openal-soft-orbis/openal; do
+            src="$HORIZON_GRAPHICS_ROOT/$rel"
+            while IFS= read -r -d '' file; do
+              relative="${file#"$HORIZON_GRAPHICS_ROOT"/}"
+              PKG_EXTRAS+=(--extra "$file:assets/graphics/$relative")
+            done < <(find "$src" -type f -print0)
+          done
+          for archive in lwjgl-orbis.tar.xz sdl-orbis.tar.xz openal-soft-orbis.tar.xz mesa-orbis-sdk.tar.xz; do
+            PKG_EXTRAS+=(--extra "$HORIZON_GRAPHICS_ROOT/$archive:assets/graphics/source-archives/$archive")
+          done
           test -d "$HORIZON_JAVA25_ROOT"
           JAVA25_FILES=0
           while IFS= read -r -d '' file; do
@@ -243,6 +318,11 @@ jobs:
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/param.sfo"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/icon0.png"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/bootstrap.jar"
+          test -d "$GITHUB_WORKSPACE/out/pkg-stage/assets/graphics/lwjgl-orbis/lwjgl-3.4.3"
+          test -d "$GITHUB_WORKSPACE/out/pkg-stage/assets/graphics/lwjgl-orbis/platform-native"
+          test -d "$GITHUB_WORKSPACE/out/pkg-stage/assets/graphics/sdl-orbis/sdl3"
+          test -d "$GITHUB_WORKSPACE/out/pkg-stage/assets/graphics/openal-soft-orbis/openal"
+          test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/graphics/source-archives/mesa-orbis-sdk.tar.xz"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/server/libjvm.prx"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/modules"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/orbis-modules.list"
