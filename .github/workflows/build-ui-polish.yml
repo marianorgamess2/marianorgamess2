@@ -6,7 +6,7 @@ on:
     branches:
       - "horizon-v1.17-ui-polish"
     paths:
-      - ".github/workflows/build-ui-test.yml"
+      - ".github/workflows/build-ui-polish.yml"
       - "src/ps4/**"
       - "scripts/make_icon.py"
 
