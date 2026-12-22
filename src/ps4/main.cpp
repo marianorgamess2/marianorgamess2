@@ -15,7 +15,7 @@ constexpr int W = 1280;
 constexpr int H = 720;
 constexpr const char* JAVA_HOME = "/data/horizon/runtime25";
 constexpr const char* JAVA_BUNDLE = "/app0/assets/runtime25";
-enum class Screen { Home, Import, Settings };
+enum class Screen { Home, Worlds, Multiplayer, Packs, Import, Settings };
 int selected = 0;
 Screen screen = Screen::Home;
 bool running = true;
@@ -290,46 +290,36 @@ void change(int delta) {
     if (next != selected) selectionPulse = 1.0f;
     selected = next;
 }
-void confirm() {
-    if (screen == Screen::Home) {
-        if (selected == 0) {
-            if (!minecraft263FilesPresent()) {
-                std::snprintf(importStatus, sizeof(importStatus), "MINECRAFT 26.3 FILES MISSING - IMPORT .MINECRAFT");
-            } else if (!installBundledJava25()) {
-                // installBundledJava25() reports the exact installation failure.
-            } else if (!ensureDirectory("/data/horizon/tmp")) {
-                std::snprintf(importStatus, sizeof(importStatus), "JNI TEST FAILED - CANNOT CREATE TEMP FOLDER");
-            } else {
-                runJava25JniSmokeTest(importStatus, sizeof(importStatus));
-            }
-        } else if (selected == 1) {
-            screen = Screen::Import;
-            scanForMinecraft();
-        } else if (selected == 2) {
-            screen = Screen::Settings;
-            selected = 0;
-        }
-    } else if (screen == Screen::Import) {
-        importDetectedFolder();
-    } else if (screen == Screen::Settings) {
-        if (selected == 0) {
-            scanForMinecraft();
-            screen = Screen::Import;
-        } else {
-            back();
-        }
-    }
+void setScreen(Screen next) { if(screen!=next){screen=next;selected=0;selectionPulse=1.0f;} }
+void cycleSection(int delta) {
+    const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
+    int current=0; for(int i=0;i<5;++i) if(sections[i]==screen) current=i;
+    setScreen(sections[(current+delta+5)%5]);
 }
-void back() { screen = Screen::Home; selected = 0; selectionPulse = 1.0f; }
+void confirm() {
+    if(screen==Screen::Home) {
+        if(selected==0) {
+            if(!minecraft263FilesPresent()) std::snprintf(importStatus,sizeof(importStatus),"MINECRAFT 26.3 FILES MISSING - IMPORT .MINECRAFT");
+            else if(installBundledJava25() && ensureDirectory("/data/horizon/tmp"))
+                runJava25JniSmokeTest(importStatus,sizeof(importStatus));
+        } else if(selected==1) { setScreen(Screen::Import); scanForMinecraft(); }
+        else std::snprintf(importStatus,sizeof(importStatus),"PROFILE MANAGER NOT READY - NO FAKE SIGN-IN ENABLED");
+    } else if(screen==Screen::Import) importDetectedFolder();
+    else if(screen==Screen::Settings) {
+        if(selected==0){setScreen(Screen::Import);scanForMinecraft();} else back();
+    } else std::snprintf(importStatus,sizeof(importStatus),"CONTENT BACKEND NOT CONNECTED YET");
+}
+void back(){setScreen(Screen::Home);}
 
-void activateAt(int x, int y) {
-    if (screen == Screen::Home && x >= 80 && x < 840 && y >= 270 && y < 578) {
-        selected = std::max(0, std::min(2, (y - 270) / 112)); confirm();
-    } else if (screen == Screen::Settings && x >= 110 && x < 960 && y >= 323 && y < 487) {
-        selected = std::max(0, std::min(1, (y - 323) / 82)); confirm();
-    } else if (screen == Screen::Import && x >= 80 && x < 1200 && y >= 380 && y < 560) {
-        confirm();
+void activateAt(int x,int y) {
+    if(y>=22&&y<100&&x>=288&&x<1050){
+        const int tab=(x-288)/150;
+        const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
+        if(tab>=0&&tab<5)setScreen(sections[tab]); return;
     }
+    if(screen==Screen::Home&&x>=290&&x<890&&y>=420&&y<558){selected=std::max(0,std::min(2,(y-420)/46));confirm();}
+    else if(screen==Screen::Import&&x>=290&&y>=235&&y<565)confirm();
+    else if(screen==Screen::Settings&&x>=290&&y>=280&&y<470){selected=std::max(0,std::min(1,(y-300)/90));confirm();}
 }
 
 void drawCursor(SDL_Renderer* r) {
@@ -343,82 +333,91 @@ void drawCursor(SDL_Renderer* r) {
 }
 
 void render(SDL_Renderer* r, SDL_Window* window) {
-    const Uint32 now = SDL_GetTicks();
-    const float dt = 1.0f / 60.0f;
-    selectionPulse = std::max(0.0f, selectionPulse - dt * 2.8f);
-    const float targetSelectionY = screen == Screen::Home ? 270.0f + selected * 112.0f :
-                                   (screen == Screen::Settings ? 323.0f + selected * 82.0f : 390.0f);
-    selectionY += (targetSelectionY - selectionY) * 0.22f;
-    cursorX += (cursorTargetX - cursorX) * 0.34f;
-    cursorY += (cursorTargetY - cursorY) * 0.34f;
-    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+    const Uint32 now=SDL_GetTicks(); const float dt=1.0f/60.0f;
+    selectionPulse=std::max(0.0f,selectionPulse-dt*2.8f);
+    selectionY+=(265.0f+selected*105.0f-selectionY)*0.22f;
+    cursorX+=(cursorTargetX-cursorX)*0.34f; cursorY+=(cursorTargetY-cursorY)*0.34f;
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     fill(r,0,0,W,H,{10,9,24,255});
-    // Lightweight ambient accent: static panels and thin lines only, no blur/shaders.
-    fill(r,0,0,W,5,{137,86,255,255});
-    if (introActive) {
-        const Uint32 elapsed = now - introStarted;
-        if (elapsed >= 2500) introActive = false;
-        const float in = std::min(1.0f, elapsed / 650.0f);
-        const float out = elapsed > 1850 ? std::max(0.0f, 1.0f - (elapsed - 1850) / 650.0f) : 1.0f;
-        const Uint8 alpha = static_cast<Uint8>(255.0f * in * out);
-        fill(r,0,0,W,H,{9,8,22,255});
-        text(r, W/2 - 150, H/2 - 35, "HORIZON", 8, {245,240,255,alpha});
-        text(r, W/2 - 110, H/2 + 48, "MINECRAFT FOR PS4", 2, {174,145,255,alpha});
-        SDL_RenderPresent(r);
-        SDL_UpdateWindowSurface(window);
-        return;
+    if(introActive){
+        const Uint32 elapsed=now-introStarted; if(elapsed>=2500)introActive=false;
+        const float in=std::min(1.0f,elapsed/650.0f);
+        const float out=elapsed>1850?std::max(0.0f,1.0f-(elapsed-1850)/650.0f):1.0f;
+        const Uint8 alpha=static_cast<Uint8>(255.0f*in*out);
+        text(r,W/2-150,H/2-35,"HORIZON",8,{245,240,255,alpha});
+        text(r,W/2-110,H/2+48,"MINECRAFT FOR PS4",2,{174,145,255,alpha});
+        SDL_RenderPresent(r);SDL_UpdateWindowSurface(window);return;
     }
-    fill(r,0,0,W,5,{137,86,255,255});
-    text(r,64,48,"HORIZON",5,{245,240,255,255});
-    text(r,68,96,"MINECRAFT LAUNCHER FOR PS4",2,{174,145,255,255});
-    fill(r,64,150,1152,2,{55,43,82,255});
-
-    if (screen == Screen::Home) {
-        text(r,84,195,"WELCOME",3,{235,242,255,255});
-        const char* labels[] = {"PLAY","IMPORT DATA","SETTINGS"};
-        const char* hints[] = {"CHECK MC 26.3 AND JAVA 25","FIND OR COPY A MINECRAFT FOLDER","SCAN DATA AND USB DEVICES"};
-        for (int i=0;i<3;++i) {
-            int y=270+i*112;
-            bool active=i==selected;
-            fill(r,80 - (active ? static_cast<int>(selectionPulse * 5.0f) : 0),y,760,84,active?SDL_Color{55,37,91,255}:SDL_Color{22,20,39,255});
-            fill(r,80,y,3,84,SDL_Color{65,54,91,255});
-            text(r,112,y+17,labels[i],3,{245,248,255,255});
-            text(r,420,y+28,hints[i],1,{150,174,198,255});
-        }
-        fill(r,80,static_cast<int>(selectionY),7,84,{164,112,255,255});
-        fill(r,900,270,300,308,{20,28,42,255});
-        text(r,930,300,"PROJECT STATUS",2,{74,190,255,255});
-        text(r,930,365,"RUST CORE",2,{235,242,255,255});
-        text(r,930,395,"TESTED",2,{100,220,160,255});
-        text(r,930,455,"PS4 UI",2,{235,242,255,255});
-        text(r,930,485,"1.16 DEV",2,{190,151,255,255});
-        text(r,84,620,importStatus,1,{255,197,95,255});
-        text(r,84,650,"UP DOWN  SELECT  BACK",2,{130,154,180,255});
-    } else if (screen == Screen::Import) {
-        text(r,84,205,"IMPORT MINECRAFT DATA",3,{235,242,255,255});
-        fill(r,80,280,1120,250,{20,28,42,255});
-        text(r,120,325,"FOLDER IMPORT",3,{74,190,255,255});
-        text(r,120,390,"PRESS CROSS TO COPY THE DETECTED FOLDER",2,{235,242,255,255});
-        text(r,120,445,"REQUIRED: ASSETS  LIBRARIES  VERSIONS",2,{150,174,198,255});
-        text(r,120,485,importStatus,2,importFound?SDL_Color{100,220,160,255}:SDL_Color{255,197,95,255});
-        if (importFound) text(r,120,525,"SOURCE FOUND - /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
-        text(r,84,650,"CROSS COPY FOLDER  CIRCLE BACK",2,{130,154,180,255});
-    } else {
-        text(r,84,205,"SETTINGS",3,{235,242,255,255});
-        fill(r,80,280,1120,250,{20,28,42,255});
-        const char* options[] = {"SEARCH DATA AND USB", "BACK TO HOME"};
-        for (int i=0;i<2;++i) {
-            int y=335+i*82;
-            bool active=i==selected;
-            fill(r,110,y-12,850,62,active?SDL_Color{30,83,119,255}:SDL_Color{24,31,46,255});
-            text(r,140,y,options[i],2,{235,242,255,255});
-        }
-        text(r,120,520,"INSTALL TARGET: /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
-        text(r,84,650,"UP DOWN SELECT  CIRCLE BACK",2,{130,154,180,255});
+    fill(r,0,0,W,5,{145,91,255,255});
+    text(r,38,30,"HORIZON",4,{245,240,255,255});
+    text(r,40,67,"JAVA EDITION",1,{160,139,205,255});
+    const char* tabs[]={"HOME","WORLDS","MULTI","PACKS","SETTINGS"};
+    const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
+    for(int i=0;i<5;++i){
+        const bool active=screen==sections[i];const int x=300+i*150;
+        if(active)fill(r,x-12,22,132,62,{47,31,76,255});
+        text(r,x,42,tabs[i],2,active?SDL_Color{239,220,255,255}:SDL_Color{137,128,163,255});
+        if(active)fill(r,x-12,82,132,3,{174,116,255,255});
     }
-    drawCursor(r);
-    SDL_RenderPresent(r);
-    SDL_UpdateWindowSurface(window);
+    fill(r,28,112,1224,2,{56,42,82,255});
+    // Persistent profile and instance sidebar.
+    fill(r,28,132,235,550,{19,17,36,255});
+    text(r,48,155,"PROFILES",2,{183,155,226,255});
+    fill(r,46,190,198,88,{48,32,76,255});fill(r,46,190,4,88,{173,113,255,255});
+    text(r,62,211,"LOCAL PLAYER",2,{246,240,255,255});text(r,62,245,"OFFLINE PROFILE",1,{169,149,196,255});
+    text(r,48,306,"INSTANCE",2,{183,155,226,255});
+    fill(r,46,337,198,74,{29,26,49,255});text(r,62,356,"MINECRAFT",2,{236,230,248,255});
+    text(r,62,383,"JAVA 26.3",1,{164,145,195,255});
+    fill(r,46,432,198,2,{55,43,78,255});text(r,48,455,"ADD PROFILE",1,{175,144,229,255});
+    text(r,48,488,"MICROSOFT LOGIN",1,{117,108,139,255});
+    text(r,48,535,"STORAGE",1,{183,155,226,255});text(r,48,560,"/DATA/HORIZON",1,{135,126,157,255});
+    text(r,48,620,"HORIZON 1.16",1,{161,130,218,255});
+    const int X=292;
+    if(screen==Screen::Home){
+        text(r,X,145,"WELCOME BACK",2,{185,161,221,255});text(r,X,181,"YOUR MINECRAFT",4,{246,241,255,255});
+        text(r,X,220,"ADVENTURE STARTS HERE",2,{169,145,207,255});
+        fill(r,X,265,590,300,{28,23,48,255});fill(r,X,265,590,4,{151,91,255,255});
+        text(r,X+28,292,"JAVA EDITION",2,{181,153,229,255});text(r,X+28,335,"MINECRAFT 26.3",3,{246,241,255,255});
+        text(r,X+28,382,"LOCAL INSTANCE / JAVA 25",1,{162,146,189,255});
+        const char* actions[]={"PLAY","IMPORT GAME FILES","PROFILE OPTIONS"};
+        for(int i=0;i<3;++i){int y=420+i*46;bool active=i==selected;
+            fill(r,X+24,y,535,36,active?SDL_Color{89,51,135,255}:SDL_Color{39,31,61,255});
+            if(active)fill(r,X+24,y,4,36,{189,133,255,255});
+            text(r,X+44,y+12,actions[i],1,{246,240,255,255});}
+        fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
+        text(r,922,324,minecraft263FilesPresent()?"GAME FILES FOUND":"GAME FILES MISSING",1,minecraft263FilesPresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
+        text(r,922,359,java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED",1,java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
+        fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"LATEST ACTIVITY",1,{181,153,229,255});
+        text(r,922,481,"HORIZON UI UPDATE",1,{233,226,247,255});text(r,922,510,"STATUS: DEVELOPMENT",1,{162,146,189,255});
+        text(r,X,600,importStatus,1,{255,197,120,255});text(r,X,645,"UP DOWN SELECT  L R CHANGE SECTION",1,{139,128,163,255});
+    }else if(screen==Screen::Worlds||screen==Screen::Multiplayer||screen==Screen::Packs){
+        const char* heading=screen==Screen::Worlds?"WORLDS":(screen==Screen::Multiplayer?"MULTIPLAYER":"MODS AND PACKS");
+        const char* sub=screen==Screen::Worlds?"YOUR SINGLE-PLAYER SAVES":(screen==Screen::Multiplayer?"SERVER SHORTCUTS":"CUSTOMIZE YOUR INSTANCE");
+        const char* card=screen==Screen::Worlds?"WORLD LIBRARY":(screen==Screen::Multiplayer?"SERVER LIST":"CONTENT LIBRARY");
+        const char* empty=screen==Screen::Worlds?"NO WORLDS INDEXED YET":(screen==Screen::Multiplayer?"NO SERVERS SAVED":"NO PACKS INDEXED");
+        const char* detail=screen==Screen::Worlds?"WORLD DISCOVERY AND LAUNCH ARE NOT CONNECTED":(screen==Screen::Multiplayer?"SERVER AUTHENTICATION AND CONNECTION NOT WIRED":"MOD LOADING AND PACK INSTALLATION NOT CONNECTED");
+        text(r,X,151,heading,3,{246,241,255,255});text(r,X,194,sub,1,{169,145,207,255});
+        fill(r,X,235,895,330,{25,21,44,255});text(r,X+28,270,card,2,{185,157,229,255});
+        text(r,X+28,325,empty,2,{242,235,252,255});text(r,X+28,365,detail,1,{163,147,190,255});
+        text(r,X+28,405,"THIS SECTION IS A UI FOUNDATION; BACKEND WORK REMAINS",1,{163,147,190,255});
+        text(r,X,610,"SECTION STATUS: DEVELOPMENT",1,{255,197,120,255});
+    }else if(screen==Screen::Import){
+        text(r,X,151,"IMPORT GAME FILES",3,{246,241,255,255});text(r,X,194,"SCAN USB AND DATA STORAGE",1,{169,145,207,255});
+        fill(r,X,235,895,330,{25,21,44,255});text(r,X+28,270,"MINECRAFT FOLDER",2,{185,157,229,255});
+        text(r,X+28,325,importStatus,1,importFound?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
+        text(r,X+28,370,"REQUIRED: ASSETS LIBRARIES VERSIONS",1,{163,147,190,255});
+        text(r,X+28,415,"PRESS CROSS TO COPY THE DETECTED FOLDER",1,{242,235,252,255});
+        text(r,X,610,"CROSS IMPORT CIRCLE BACK",1,{139,128,163,255});
+    }else{
+        text(r,X,151,"SETTINGS",3,{246,241,255,255});text(r,X,194,"LAUNCHER CONFIGURATION",1,{169,145,207,255});
+        fill(r,X,235,895,330,{25,21,44,255});const char* opts[]={"SCAN FOR MINECRAFT DATA","BACK TO HOME"};
+        for(int i=0;i<2;++i){int y=300+i*90;bool active=i==selected;
+            fill(r,X+24,y,840,58,active?SDL_Color{67,42,99,255}:SDL_Color{35,29,55,255});
+            text(r,X+46,y+23,opts[i],1,{242,235,252,255});}
+        text(r,X+28,500,"INSTALL TARGET: /DATA/HORIZON/.MINECRAFT",1,{163,147,190,255});
+        text(r,X,610,"SETTINGS OPTIONS WILL BE ADDED IN THIS RELEASE",1,{255,197,120,255});
+    }
+    drawCursor(r);SDL_RenderPresent(r);SDL_UpdateWindowSurface(window);
 }
 }
 
