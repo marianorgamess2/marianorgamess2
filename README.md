@@ -1,36 +1,42 @@
 # Horizon Launcher — PS4
 
-Proyecto homebrew para PS4 con GoldHEN. Objetivo de compatibilidad: firmware 14.04, 14.02 y anteriores; el soporte efectivo debe confirmarse en hardware. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
+Launcher homebrew para PS4 con GoldHEN. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
 
-## Versión 1.03 — primera interfaz gráfica
+## Estado de la versión 1.09
 
-- [x] Repositorio y compilación en la nube.
-- [x] Código de arranque Orbis con comprobaciones básicas.
-- [x] Verificación del encabezado SELF y del artefacto PKG en CI.
-- [ ] Instalación y ejecución confirmadas en PS4 14.02.
-- [x] Primera interfaz gráfica SDL2 con Inicio, Importar y Ajustes.\n- [x] Modelo de navegación (Inicio/Importar/Ajustes) y guardado versionado de la ruta seleccionada.
-- [ ] Importador ZIP de la carpeta .minecraft.
-- [ ] Guardado de la ubicación elegida.
-- [x] Navegación inicial con DualShock 4, teclado y mouse.
-- [ ] Cliente/runtime Minecraft compatible con Orbis.
+- [x] Interfaz nativa SDL2 para PS4.
+- [x] Búsqueda recursiva de carpetas `.minecraft` y `minecraftps4` en `/data/pkg`, `/data` y unidades USB montadas.
+- [x] Comprobación de las carpetas `assets`, `libraries` y `versions` antes de importar.
+- [x] Copia de carpetas con límites de profundidad/entradas y rechazo de enlaces simbólicos y archivos especiales.
+- [x] Mensajes de estado visibles en Inicio e Importar.
+- [x] Navegación con teclado y eventos de cruceta SDL (`SDL_JOYHATMOTION`).
+- [x] Mouse en Inicio y Ajustes, y acción de importar con click.
+- [x] Ajustes con opción de volver a buscar en dispositivos.
+- [x] Core Rust independiente con importador ZIP, validación y pruebas unitarias.
+- [ ] Enlace del core Rust dentro del ejecutable Orbis.
+- [ ] Importación ZIP funcional desde el menú PS4.
+- [ ] Guardado de configuración de la ruta desde el frontend PS4.
+- [ ] Runtime Minecraft compatible con Orbis y lanzamiento real del juego.
+- [ ] Prueba de la versión 1.09 en PS4 real.
 
-## Qué incluía 1.01
+## Qué hace actualmente
 
-La 1.01 es una compilación de validación: arranca un proceso nativo Orbis, ejecuta comprobaciones sencillas y muestra mensajes de diagnóstico. **Todavía no es el launcher gráfico y no ejecuta Minecraft.** El PKG no incluye archivos propietarios del juego.
+El menú **Import Data** busca carpetas llamadas `.minecraft` o `minecraftps4` que contengan `assets`, `libraries` y `versions`. Si encuentra una, Cross copia su contenido a:
 
-El workflow inspecciona que el ejecutable tenga el encabezado SELF esperado y que el empaquetador genere el PKG con el identificador de contenido previsto. Esas verificaciones de CI no sustituyen la prueba en una PS4 real.
+```
+/data/horizon/.minecraft
+```
 
-## Estado y próximas etapas
+La copia comprueba errores de lectura/escritura y vuelve a validar las carpetas obligatorias. Si falla, muestra un mensaje en pantalla. La copia no es todavía transaccional: ante un corte de energía o falta de espacio puede quedar una carpeta parcial, por lo que conviene conservar el original.
 
-1. Crear la interfaz gráfica del launcher y la navegación con mando.
-2. Añadir soporte de teclado y mouse.
-3. Implementar selección de USB, lectura del ZIP, extracción segura y validación de .minecraft.
-4. Guardar la ruta elegida y permitir volver a detectarla.
-5. Investigar e integrar un runtime/cliente que realmente pueda ejecutarse en Orbis. Minecraft Java no se convierte automáticamente a Rust: esta es la parte técnica más grande y todavía no está resuelta.
+El core Rust tiene un importador ZIP seguro para el host, con límites de entradas/tamaño y protección contra rutas peligrosas. **Ese módulo todavía no está enlazado al binario Orbis**, por lo que el menú PS4 actual no extrae ZIP directamente.
+
+## Lo que todavía no funciona
+
+**PLAY no inicia Minecraft.** El launcher no tiene todavía un runtime/cliente Minecraft que pueda ejecutarse en Orbis. El core del launcher está escrito en Rust, pero Minecraft Java Edition no se convierte automáticamente a Rust. La compatibilidad del runtime, gráficos, audio, entrada, memoria y red sigue siendo trabajo pendiente.
 
 ## Compilar
 
-En GitHub: **Actions → Build Horizon Launcher 1.03 PS4 validation → Run workflow**. Cuando termine correctamente, descargar el artefacto `horizon-launcher-1.03-ps4`.
+En GitHub: **Actions → Build Horizon Launcher 1.09 PS4 → Run workflow**. Descarga el artefacto `horizon-launcher-1.09-ps4` cuando termine correctamente.
 
-Un resultado verde significa que la compilación y las comprobaciones automáticas pasaron; la compatibilidad final solo queda confirmada cuando se instala y abre en la PS4.
-\n\nLa compilación 1.03 carga FreeType antes de crear la ventana SDL2 y comprueba los módulos de sistema incluidos en el PKG. El empaquetador actual establece `SYSTEM_VER=0`, que evita declarar un requisito mínimo superior, pero no garantiza por sí solo compatibilidad con todos los firmwares. La compilación automática tampoco sustituye la prueba en una PS4 real.\n
+El workflow verifica el formato SELF y el empaquetado del PKG. Un build verde confirma que pasó la compilación y las comprobaciones automáticas; no demuestra por sí solo que el PKG arranque en una PS4 real. La prueba de hardware sigue siendo necesaria.
