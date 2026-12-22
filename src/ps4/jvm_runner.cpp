@@ -169,7 +169,7 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         return false;
     }
 
-    std::string classPath = std::string("-Djava.class.path=") + BOOTSTRAP_JAR;
+    std::string classPath = std::string("-Djava.class.path=") + BOOTSTRAP_JAR + ":/app0/assets/graphics/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar";
     std::string javaHome = std::string("-Djava.home=") + JAVA_HOME;
     std::string userDir = std::string("-Duser.dir=") + GAME_HOME;
     std::string tempDir = std::string("-Djava.io.tmpdir=") + TEMP_HOME;
