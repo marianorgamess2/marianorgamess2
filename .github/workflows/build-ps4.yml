@@ -60,7 +60,9 @@ jobs:
           source ./env.sh
           export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
           mkdir -p "$GITHUB_WORKSPACE/out"
-          "$GITHUB_WORKSPACE/orbis-sdk-v1/scripts/ps4/make-pkg.sh" \
+          PKG_SCRIPT="$(find "$GITHUB_WORKSPACE/orbis-sdk-v1" -path "*/scripts/ps4/make-pkg.sh" -print -quit)"
+          test -n "$PKG_SCRIPT"
+          "$PKG_SCRIPT" \
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
