@@ -74,11 +74,14 @@ Criterio de salida: cliente vanilla 26.3 llega al menú y carga un mundo en PS4 
 - [x] Requisito Java 25 confirmado para 26.3.
 - [x] Cambio GLFW → SDL3 confirmado en las notas oficiales 26.3.
 - [x] Artefacto candidato OpenJDK 25 Orbis identificado y hash fijado.
-- [ ] Runtime descargado, auditado e integrado en Horizon.
+- [x] Runtime Java 25 descargado y auditado en CI: SHA-256, rutas seguras, enlaces, procedencia y presencia de `lib/server/libjvm.prx`, `lib/modules` y `lib/orbis-modules.list`.
+- [ ] Runtime integrado en el PKG o instalado por Horizon.
 - [ ] Runner JNI Java 25 compilado dentro del proyecto Horizon.
 - [ ] HelloWorld probado en PS4 real.
 - [ ] Backend SDL3/graphics/audio validado para Minecraft 26.3.
 - [ ] Minecraft 26.3 iniciado en PS4 real.
+
+**Resultado de auditoría CI (22-12-2026):** el workflow `Audit Orbis Java 25 runtime` terminó correctamente en el commit `e9f007cbcaf621ccfa8c7d9a3c3742e1762ddfda`. Esto confirma que el archivo publicado coincide con el hash fijado y contiene los componentes mínimos esperados; no confirma que la JVM arranque en PS4.
 
 **No habilitar PLAY mientras los hitos de hardware estén pendientes.**
 
