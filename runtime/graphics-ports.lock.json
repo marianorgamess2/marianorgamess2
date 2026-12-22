@@ -11,7 +11,14 @@
       "repository": "CyreneLauncher/sdl-orbis",
       "commit": "f92bd0e2edf3cda3d85dbd6bb16b64444b1f8c10",
       "purpose": "SDL 3.4.12 ABI module and virtual PS4 gamepad for Controlify; dummy video/audio; not the OpenGL renderer",
-      "status": "source-candidate-audited; native-video-audio-disabled"
+      "status": "source-candidate-audited; native-video-audio-disabled",
+      "release": {
+        "release_tag": "sdl-f92bd0e2edf3",
+        "asset": "sdl-orbis.tar.xz",
+        "size_bytes": 648388,
+        "sha256": "24e58292c7ca088454fc306ab655056bf021977bce01bccc41655ed36a59a8ae",
+        "url": "https://github.com/CyreneLauncher/sdl-orbis/releases/download/sdl-f92bd0e2edf3/sdl-orbis.tar.xz"
+      }
     },
     {
       "name": "mesa-orbis",
@@ -20,21 +27,42 @@
       "purpose": "Mesa/OpenGL graphics backend",
       "status": "source-revision-aligned-to-lwjgl-3.4.3-dependency; release-build-not-integrated",
       "expected_by": "CyreneLauncher/lwjgl-orbis dependencies.lock.json",
-      "expected_release_sha256": "a43c1882c3acdfc05bed7b3a0174ec5f452dc8fd95061522936a9b9eede77b13"
+      "expected_release_sha256": "a43c1882c3acdfc05bed7b3a0174ec5f452dc8fd95061522936a9b9eede77b13",
+      "release": {
+        "release_tag": "mesa-4c1edb141f5e",
+        "asset": "mesa-orbis-sdk.tar.xz",
+        "size_bytes": 9403972,
+        "sha256": "a43c1882c3acdfc05bed7b3a0174ec5f452dc8fd95061522936a9b9eede77b13",
+        "url": "https://github.com/CyreneLauncher/mesa-orbis/releases/download/mesa-4c1edb141f5e/mesa-orbis-sdk.tar.xz"
+      }
     },
     {
       "name": "lwjgl-orbis",
       "repository": "CyreneLauncher/lwjgl-orbis",
       "commit": "ac58aa74a0800eb3c7eb1da87123486c4d25587a",
       "purpose": "LWJGL 3.4.3 Java facade for Minecraft 26.3, GLFW-to-Orbis graphics facade, SDL3 Java facade, native PRXs",
-      "status": "source-candidate-audited; mesa-dependency-aligned; binaries-not-built-in-horizon"
+      "status": "source-candidate-audited; mesa-dependency-aligned; binaries-not-built-in-horizon",
+      "release": {
+        "release_tag": "lwjgl-ac58aa74a080",
+        "asset": "lwjgl-orbis.tar.xz",
+        "size_bytes": 11448312,
+        "sha256": "4642951a9519f9a1609f9abbfb8f881b43997663c3635c6d4f80c8383155484f",
+        "url": "https://github.com/CyreneLauncher/lwjgl-orbis/releases/download/lwjgl-ac58aa74a080/lwjgl-orbis.tar.xz"
+      }
     },
     {
       "name": "openal-soft-orbis",
       "repository": "CyreneLauncher/openal-soft-orbis",
       "commit": "8de2979e367c486cf636e0bbeafc3bce8c39dc24",
       "purpose": "OpenAL audio output",
-      "status": "candidate-not-built-in-horizon"
+      "status": "candidate-not-built-in-horizon",
+      "release": {
+        "release_tag": "openal-8de2979e367c",
+        "asset": "openal-soft-orbis.tar.xz",
+        "size_bytes": 693156,
+        "sha256": "6b5dbf91b1b95e07caa1d023503c7a5670b42c7499b8f10d1810cfd7d7b9365c",
+        "url": "https://github.com/CyreneLauncher/openal-soft-orbis/releases/download/openal-8de2979e367c/openal-soft-orbis.tar.xz"
+      }
     },
     {
       "name": "orbis-runtime-support",
@@ -53,7 +81,7 @@
     "minecraft_26_3_backend": "SDL3",
     "older_glfw_lwjgl_profiles_are_not_accepted": true
   },
-  "status": "source-audit-updated; native-runner-and-graphics-stack-not-integrated",
+  "status": "source-and-release-assets-pinned; binary-staging-build-pending",
   "integration_audit": {
     "minecraft_26_3_lwjgl": "3.4.3",
     "sdl_orbis_version": "3.4.12",
@@ -62,6 +90,7 @@
     "game_graphics_path": "LWJGL 3.4.3 Orbis GLFW facade -> Mesa platform PRX -> Mesa EGL/radeonsi/RADV",
     "game_input_path": "LWJGL 3.4.3 SDL facade -> Orbis SDL 3.4.12 -> virtual DualShock 4 gamepad",
     "audio_path": "LWJGL OpenAL -> OpenAL Soft Orbis AudioOut PRX",
-    "java_bootstrap": "JNI runner must configure runtime, run PRX initializers, create JVM and call bootstrap JAR"
+    "java_bootstrap": "JNI runner must configure runtime, run PRX initializers, create JVM and call bootstrap JAR",
+    "binary_releases": "release assets found for LWJGL 3.4.3, SDL3, OpenAL and Mesa; Horizon packaging not yet validated"
   }
 }
