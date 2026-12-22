@@ -22,11 +22,11 @@ Primera dependencia para evaluar: artefacto **jre25-orbis-x86_64.tar.xz** public
 - Release: https://github.com/CyreneLauncher/orbis-openjdk/releases/tag/download
 - Archivo: jre25-orbis-x86_64.tar.xz
 - Tamaño comprimido publicado: 25,953,632 bytes
-- SHA-256 publicado: e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbccba2457032
+- SHA-256 publicado: e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032
 - Commit fuente declarado por la release: 82edc43c2020f675d44d133d6f27f5d28e675be9
 - Manifiesto local: runtime/runtime.lock.json
 
-La descarga debe validarse contra SHA-256 antes de extraerla. No descargar ni ejecutar un runtime desde una URL mutable sin verificar el hash. Hay que conservar el archivo de licencia y el manifiesto de procedencia del propio runtime.
+La descarga se valida contra SHA-256 en CI antes de extraerla. El workflow prepara el JRE y lo incorpora al PKG bajo `assets/runtime25`, junto con la licencia y la referencia a la revisión fuente. En el primer PLAY con los archivos 26.3 presentes, Horizon copia el runtime a `/data/horizon/runtime25` y verifica los tres componentes requeridos. Esto instala los archivos; todavía no prueba que la JVM arranque en la consola.
 
 ## Arquitectura Horizon
 
@@ -75,7 +75,7 @@ Criterio de salida: cliente vanilla 26.3 llega al menú y carga un mundo en PS4 
 - [x] Cambio GLFW → SDL3 confirmado en las notas oficiales 26.3.
 - [x] Artefacto candidato OpenJDK 25 Orbis identificado y hash fijado.
 - [x] Runtime Java 25 descargado y auditado en CI: SHA-256, rutas seguras, enlaces, procedencia y presencia de `lib/server/libjvm.prx`, `lib/modules` y `lib/orbis-modules.list`.
-- [ ] Runtime integrado en el PKG o instalado por Horizon.
+- [x] Runtime Java 25 fijado, hash corregido y flujo de empaquetado/instalación automática implementado; pendiente confirmar build y prueba física.
 - [x] PLAY de Horizon 1.10 realiza preflight de `lib/server/libjvm.prx`, `lib/modules` y `lib/orbis-modules.list` bajo `/data/horizon/runtime25`.\n- [ ] Runner JNI Java 25 compilado dentro del proyecto Horizon.
 - [ ] HelloWorld probado en PS4 real.
 - [ ] Backend SDL3/graphics/audio validado para Minecraft 26.3.
