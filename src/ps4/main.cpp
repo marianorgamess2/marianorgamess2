@@ -13,6 +13,7 @@ namespace {
 constexpr int W = 1280;
 constexpr int H = 720;
 constexpr const char* JAVA_HOME = "/data/horizon/runtime25";
+constexpr const char* JAVA_BUNDLE = "/app0/assets/runtime25";
 enum class Screen { Home, Import, Settings };
 int selected = 0;
 Screen screen = Screen::Home;
@@ -154,6 +155,26 @@ bool copyTreeSafe(const std::string& source, const std::string& destination,
     return ok;
 }
 
+bool installBundledJava25() {
+    if (java25RuntimePresent()) return true;
+    if (!isDirectory(JAVA_BUNDLE)) {
+        std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 BUNDLE MISSING FROM PKG");
+        return false;
+    }
+    std::snprintf(importStatus, sizeof(importStatus), "INSTALLING JAVA 25 - PLEASE WAIT");
+    if (!ensureDirectory("/data/horizon")) {
+        std::snprintf(importStatus, sizeof(importStatus), "JAVA INSTALL FAILED - CANNOT CREATE DATA FOLDER");
+        return false;
+    }
+    int visited = 0;
+    if (!copyTreeSafe(JAVA_BUNDLE, JAVA_HOME, 16, visited) || !java25RuntimePresent()) {
+        std::snprintf(importStatus, sizeof(importStatus), "JAVA INSTALL FAILED - CHECK FREE STORAGE");
+        return false;
+    }
+    std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 INSTALLED - RUNTIME CHECK PASSED");
+    return true;
+}
+
 bool importDetectedFolder() {
     if (!importFound || importPath[0] == '\0') {
         std::snprintf(importStatus, sizeof(importStatus), "SCAN FOR A MINECRAFT FOLDER FIRST");
@@ -260,10 +281,10 @@ void confirm() {
         if (selected == 0) {
             if (!minecraft263FilesPresent()) {
                 std::snprintf(importStatus, sizeof(importStatus), "MINECRAFT 26.3 FILES MISSING - IMPORT .MINECRAFT");
-            } else if (!java25RuntimePresent()) {
-                std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 MISSING - EXPECTED /DATA/HORIZON/RUNTIME25");
+            } else if (!installBundledJava25()) {
+                // installBundledJava25() reports the exact installation failure.
             } else {
-                std::snprintf(importStatus, sizeof(importStatus), "FILES OK - ORBIS JNI AND SDL3 GAME BACKEND NOT INTEGRATED");
+                std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 READY - JNI AND SDL3 GAME BACKEND STILL REQUIRED");
             }
         } else if (selected == 1) {
             screen = Screen::Import;
