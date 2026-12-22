@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "target": {
+    "minecraft_java": "26.3",
+    "platform": "Orbis/PS4",
+    "java_major": 25
+  },
+  "upstreams": [
+    {
+      "name": "sdl-orbis",
+      "repository": "CyreneLauncher/sdl-orbis",
+      "commit": "f92bd0e2edf3cda3d85dbd6bb16b64444b1f8c10",
+      "purpose": "SDL3 Orbis port",
+      "status": "candidate-not-built-in-horizon"
+    },
+    {
+      "name": "mesa-orbis",
+      "repository": "CyreneLauncher/mesa-orbis",
+      "commit": "c93afff6d1a2efbb8654b46c639361efee3ebb8e",
+      "purpose": "Mesa/OpenGL graphics backend",
+      "status": "candidate-not-built-in-horizon"
+    },
+    {
+      "name": "lwjgl-orbis",
+      "repository": "CyreneLauncher/lwjgl-orbis",
+      "commit": "ac58aa74a0800eb3c7eb1da87123486c4d25587a",
+      "purpose": "LWJGL Java/native adapters",
+      "status": "candidate-not-built-in-horizon"
+    },
+    {
+      "name": "openal-soft-orbis",
+      "repository": "CyreneLauncher/openal-soft-orbis",
+      "commit": "8de2979e367c486cf636e0bbeafc3bce8c39dc24",
+      "purpose": "OpenAL audio output",
+      "status": "candidate-not-built-in-horizon"
+    },
+    {
+      "name": "orbis-runtime-support",
+      "repository": "CyreneLauncher/orbis-runtime-support",
+      "commit": "0140f21d327af17c997d1dc01bc708a01745ea97",
+      "purpose": "Orbis PRX/JVM runtime support",
+      "status": "candidate-not-built-in-horizon"
+    }
+  ],
+  "policy": {
+    "pin_exact_commits": true,
+    "verify_upstream_licenses_before_vendoring": true,
+    "do_not_enable_play_without_ps4_hardware_acceptance": true
+  },
+  "compatibility": {
+    "minecraft_26_3_backend": "SDL3",
+    "older_glfw_lwjgl_profiles_are_not_accepted": true
+  },
+  "status": "source-revisions-pinned-for-audit-only"
+}
