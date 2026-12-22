@@ -205,9 +205,21 @@ jobs:
               link.write_bytes(data)
           print(f"Materialized {len(links)} Java runtime file symlinks")
           PY
-          curl -fL --retry 3 \
-            "https://raw.githubusercontent.com/CyreneLauncher/orbis-openjdk/82edc43c2020f675d44d133d6f27f5d28e675be9/LICENSE" \
-            -o "$RUNTIME_ROOT/OPENJDK-LICENSE.txt"
+          # Restore executable bits on Java PRXs after symlink materialization.
+          find "$RUNTIME_ROOT" -type f -name "*.prx" -exec chmod 0755 {} +
+          test -x "$RUNTIME_ROOT/lib/server/libjvm.prx"
+          python3 - "$RUNTIME_ROOT/lib/server/libjvm.prx" <<PY
+          import pathlib, stat, sys
+          p = pathlib.Path(sys.argv[1])
+          mode = stat.S_IMODE(p.stat().st_mode)
+          magic = p.read_bytes()[:4]
+          if not mode & 0o111:
+              raise SystemExit("libjvm.prx is not executable after staging")
+          if magic != bytes.fromhex("4f153d1d"):
+              raise SystemExit("libjvm.prx has unexpected Orbis SELF magic: " + magic.hex())
+          print("Java VM PRX staged: mode=%o size=%d SELF=%s" % (mode, p.stat().st_size, magic.hex()))
+          PY
+          curl -fL --retry 3 "https://raw.githubusercontent.com/CyreneLauncher/orbis-openjdk/82edc43c2020f675d44d133d6f27f5d28e675be9/LICENSE" -o "$RUNTIME_ROOT/OPENJDK-LICENSE.txt"
           cat > "$RUNTIME_ROOT/RUNTIME-SOURCE.txt" <<'EOF'
           Orbis OpenJDK 25 runtime
           Source repository: https://github.com/CyreneLauncher/orbis-openjdk
@@ -359,8 +371,8 @@ jobs:
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
-            --title "Horizon Launcher 1.15" \
-            --version 01.15 \
+            --title "Horizon Launcher 1.16" \
+            --version 01.16 \
             --content-label HORIZONLAUNCHER \
             --icon "$GITHUB_WORKSPACE/out/icon0.png" \
             --sdk "$OO_PS4_TOOLCHAIN" \
