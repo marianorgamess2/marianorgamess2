@@ -20,7 +20,7 @@ impl LauncherConfig {
         let value = self.minecraft_dir.as_ref()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if value.contains(['\\n', '\\r']) {
+        if value.contains('\\n') || value.contains('\\r') {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "path contains a line break"));
         }
         let temp = path.as_ref().with_extension("tmp");
