@@ -112,7 +112,7 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         return false;
     }
 
-    std::string classPath = std::string("-Djava.class.path=") + BOOTSTRAP_JAR + ":/app0/assets/graphics/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar";
+    std::string classPath = std::string("-Djava.class.path=") + BOOTSTRAP_JAR;
     std::string javaHome = std::string("-Djava.home=") + JAVA_HOME;
     std::string userDir = std::string("-Duser.dir=") + GAME_HOME;
     std::string tempDir = std::string("-Djava.io.tmpdir=") + TEMP_HOME;
@@ -183,6 +183,6 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         std::snprintf(message, messageSize, "JNI: DestroyJavaVM returned %d", int(destroyResult));
         return false;
     }
-    report(message, messageSize, "JAVA 25 + JNI OK - GRAPHICS PORTS PACKAGED, NOT GAME-TESTED");
+    report(message, messageSize, "JAVA 25 + JNI OK - NATIVE PRXS PACKAGED; LWJGL JAVA ADAPTER PENDING");
     return true;
 }
