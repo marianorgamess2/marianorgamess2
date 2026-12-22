@@ -26,7 +26,7 @@ Primera dependencia para evaluar: artefacto **jre25-orbis-x86_64.tar.xz** public
 - Commit fuente declarado por la release: 82edc43c2020f675d44d133d6f27f5d28e675be9
 - Manifiesto local: runtime/runtime.lock.json
 
-La descarga se valida contra SHA-256 en CI antes de extraerla. El workflow prepara el JRE y lo incorpora al PKG bajo `assets/runtime25`, junto con la licencia y la referencia a la revisión fuente. En el primer PLAY con los archivos 26.3 presentes, Horizon copia el runtime a `/data/horizon/runtime25` y verifica los tres componentes requeridos. Esto instala los archivos; todavía no prueba que la JVM arranque en la consola.
+La descarga se valida contra el manifiesto `SHA256SUMS` de la release, cuyo propio SHA-256 está fijado en `runtime/runtime.lock.json`, antes de extraerla. El workflow prepara el JRE y lo incorpora al PKG bajo `assets/runtime25`, junto con la licencia y la referencia a la revisión fuente. En el primer PLAY con los archivos 26.3 presentes, Horizon copia el runtime a `/data/horizon/runtime25` y verifica los tres componentes requeridos. Esto instala los archivos; todavía no prueba que la JVM arranque en la consola.
 
 ## Arquitectura Horizon
 
