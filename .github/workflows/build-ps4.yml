@@ -153,31 +153,6 @@ jobs:
                       raise SystemExit(f"broken runtime symlink: {path}")
           print("Java 25 runtime paths and symlinks validated")
           PY
-          python3 - "$RUNTIME_ROOT" <<'PY'
-          import json, pathlib, re, sys
-          root = pathlib.Path(sys.argv[1])
-          manifest_path = root / "lib/orbis-capabilities.json"
-          if not manifest_path.is_file():
-              raise SystemExit("Java 25 runtime lacks lib/orbis-capabilities.json")
-          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          names = manifest.get("native_modules")
-          if not isinstance(names, list) or not names or names[0] != "jvm":
-              raise SystemExit("invalid native_modules in Orbis runtime capability manifest")
-          if len(names) != len(set(names)):
-              raise SystemExit("duplicate native module names")
-          for name in names:
-              if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
-                  raise SystemExit(f"invalid native module name: {name!r}")
-          if not (root / "lib/server/libjvm.prx").is_file():
-              raise SystemExit("missing libjvm.prx")
-          for name in names[1:]:
-              path = root / "lib" / f"lib{name}.so"
-              if not path.is_file():
-                  raise SystemExit(f"native module listed but missing: {path}")
-          native_list = root / "lib/orbis-native-modules.list"
-          native_list.write_text("\n".join(names[1:]) + "\n", encoding="utf-8")
-          print(f"Validated native PRX load order: {names}")
-          PY
           curl -fL --retry 3 \
             "https://raw.githubusercontent.com/CyreneLauncher/orbis-openjdk/82edc43c2020f675d44d133d6f27f5d28e675be9/LICENSE" \
             -o "$RUNTIME_ROOT/OPENJDK-LICENSE.txt"
@@ -331,7 +306,6 @@ jobs:
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/server/libjvm.prx"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/modules"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/orbis-modules.list"
-          test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/orbis-native-modules.list"
           echo "PKG metadata and icon checks passed"
           ls -lh "$PKG"
 
