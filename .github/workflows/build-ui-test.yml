@@ -66,6 +66,7 @@ jobs:
 
       - name: Generate PS4 application icon
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/out-ui-test"
           python3 "$GITHUB_WORKSPACE/scripts/make_icon.py"
           cp "$GITHUB_WORKSPACE/out/icon0.png" "$GITHUB_WORKSPACE/out-ui-test/icon0.png"
 
