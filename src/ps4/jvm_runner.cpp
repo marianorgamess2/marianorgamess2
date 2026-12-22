@@ -182,7 +182,7 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         "/app0/assets/graphics/sdl-orbis/sdl3:"
         "/app0/assets/graphics/openal-soft-orbis/openal:";
     std::string libraryPath = std::string("-Djava.library.path=") + nativePaths + JAVA_HOME + "/lib";
-    std::string lwjglPath = std::string("-Dorg.lwjgl.librarypath=") + nativePaths;
+    std::string lwjglPath = "-Dorg.lwjgl.librarypath=/app0/assets/graphics/lwjgl-orbis/lwjgl-3.4.3";
     JavaVMOption options[7] {};
     const char* values[] = {classPath.c_str(), javaHome.c_str(), userDir.c_str(),
                             tempDir.c_str(), libraryPath.c_str(), lwjglPath.c_str(), "-Xmx512m"};
