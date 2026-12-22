@@ -81,3 +81,25 @@ Criterio de salida: cliente vanilla 26.3 llega al menú y carga un mundo en PS4 
 - [ ] Minecraft 26.3 iniciado en PS4 real.
 
 **No habilitar PLAY mientras los hitos de hardware estén pendientes.**
+
+## Auditoría del runner JNI de referencia (22-12-2026)
+
+Se inspeccionó el código público de `CyreneLauncher/CyreneLauncher/orbis-java-app`:
+
+- El ejecutable nativo no llama a `execve(java)`: carga la JVM Orbis como PRX desde `<java_home>/lib/server/libjvm.prx`.
+- Resuelve el símbolo `JNI_CreateJavaVM` mediante `sceKernelDlsym` y crea la VM usando la JNI Invocation API.
+- El runner usa un bootstrap Java (`app.jar`) compilado con `--release 17`, separado del JRE seleccionado.
+- El README documenta configuración de `java_home`, JAR, directorio de trabajo, logs, opciones JVM y modo GPU.
+- La documentación del propio proyecto limita su perfil LWJGL/GPU probado a una configuración de Minecraft 1.18.2. No es válido asumir que sirve para 26.3.
+
+### Decisión de integración para Horizon 1.10
+
+No copiar el ejecutable ni incorporar el código del runner sin revisar primero su licencia, dependencias y revisiones exactas. La ruta técnica correcta para R0 es portar/adaptar el patrón JNI anterior a un módulo nativo pequeño de Horizon, manteniendo el bootstrap y el runtime como componentes separados. El cargador debe validar rutas y archivos antes de cargar la PRX, registrar el resultado de `sceKernelDlsym`, informar el código de retorno de `JNI_CreateJavaVM` y cerrar la VM de forma controlada.
+
+### Bloqueos que siguen abiertos
+
+1. Revisar licencia y procedencia de cada archivo que se pretenda reutilizar.
+2. Determinar la estructura real del JRE 25 exportado y validar en CI la presencia de la PRX, módulos y bibliotecas requeridas.
+3. Implementar el runner R0 en el árbol de Horizon y enlazarlo con el SDK Orbis.
+4. Ejecutar HelloWorld en PS4 física antes de integrar el cliente de Minecraft.
+5. SDL3/LWJGL/OpenGL/audio para 26.3 continúa siendo un trabajo independiente; JNI por sí solo no proporciona compatibilidad gráfica.
