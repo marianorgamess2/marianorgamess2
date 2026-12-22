@@ -470,6 +470,8 @@ int main(int, char**) {
                 switch (e.key.keysym.sym) {
                     case SDLK_UP: change(-1); break;
                     case SDLK_DOWN: change(1); break;
+                    case SDLK_LEFT: cycleSection(-1); break;
+                    case SDLK_RIGHT: cycleSection(1); break;
                     case SDLK_RETURN: case SDLK_SPACE: confirm(); break;
                     case SDLK_ESCAPE: back(); break;
                     default: break;
@@ -489,6 +491,8 @@ int main(int, char**) {
             if (e.type == SDL_JOYHATMOTION) {
                 if (e.jhat.value & SDL_HAT_UP) change(-1);
                 else if (e.jhat.value & SDL_HAT_DOWN) change(1);
+                else if (e.jhat.value & SDL_HAT_LEFT) cycleSection(-1);
+                else if (e.jhat.value & SDL_HAT_RIGHT) cycleSection(1);
             }
             if (e.type == SDL_JOYBUTTONDOWN) {
                 switch (e.jbutton.button) {
@@ -504,24 +508,13 @@ int main(int, char**) {
                 cursorTargetX = static_cast<float>(e.motion.x);
                 cursorTargetY = static_cast<float>(e.motion.y);
                 cursorVisible = true;
-                int y=e.motion.y;
-                if (screen == Screen::Home && y>=270 && y<578)
-                    selected=std::max(0,std::min(2,(y-270)/112));
-                else if (screen == Screen::Settings && y>=323 && y<487)
-                    selected=std::max(0,std::min(1,(y-323)/82));
             }
             if (e.type == SDL_MOUSEBUTTONDOWN) {
                 cursorTargetX = static_cast<float>(e.button.x);
                 cursorTargetY = static_cast<float>(e.button.y);
                 cursorVisible = true;
-                int y=e.button.y;
-                if (screen == Screen::Home && y>=270 && y<578) {
-                    selected=std::max(0,std::min(2,(y-270)/112)); confirm();
-                } else if (screen == Screen::Settings && y>=323 && y<487) {
-                    selected=std::max(0,std::min(1,(y-323)/82)); confirm();
-                } else if (screen == Screen::Import && y>=380 && y<540) {
-                    confirm();
-                } else if (screen != Screen::Home && y>620) back();
+                if (e.button.button == SDL_BUTTON_LEFT)
+                    activateAt(e.button.x, e.button.y);
             }
         }
         render(renderer, window);
