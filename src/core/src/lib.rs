@@ -144,10 +144,18 @@ pub fn import_zip(zip_path: impl AsRef<Path>, destination: impl AsRef<Path>) -> 
         let mut entry = archive.by_index(i)?;
         let relative = safe_relative_path(entry.name())?;
         let root_name = match relative.components().next() {
-            Some(Component::Normal(name)) if name == ".minecraft" || name == "minecraftps4" => name,
+            Some(Component::Normal(name)) => {
+                let name = name.to_string_lossy();
+                if name == ".minecraft" || name == "minecraftps4" {
+                    name.into_owned()
+                } else {
+                    continue;
+                }
+            }
             _ => continue,
         };
-        let inner = relative.strip_prefix(root_name).map_err(|_| ImportError::UnsafePath)?;
+        let inner = relative.strip_prefix(Path::new(&root_name))
+            .map_err(|_| ImportError::UnsafePath)?;
         let output = destination.join(".minecraft").join(inner);
         if entry.is_dir() {
             fs::create_dir_all(&output)?;
