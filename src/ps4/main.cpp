@@ -112,7 +112,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,120,445,"PS4 FILE PICKER INTEGRATION IS NEXT",2,{150,174,198,255});
         text(r,84,650,"CIRCLE OR ESC  BACK",2,{130,154,180,255});
     }
-    SDL_RenderPresent(r);\n    SDL_UpdateWindowSurface(window);
+    SDL_RenderPresent(r);
+    SDL_UpdateWindowSurface(window);
 }
 }
 
@@ -129,7 +130,8 @@ int main(int, char**) {
         SDL_Quit();
         return 2;
     }
-    SDL_Surface* windowSurface = SDL_GetWindowSurface(window);\n    SDL_Renderer* renderer = windowSurface ? SDL_CreateSoftwareRenderer(windowSurface) : nullptr;
+    SDL_Surface* windowSurface = SDL_GetWindowSurface(window);
+    SDL_Renderer* renderer = windowSurface ? SDL_CreateSoftwareRenderer(windowSurface) : nullptr;
     if (!renderer) {
         std::printf("Horizon renderer failed: %s\n", SDL_GetError());
         SDL_DestroyWindow(window);
