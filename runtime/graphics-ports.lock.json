@@ -10,22 +10,24 @@
       "name": "sdl-orbis",
       "repository": "CyreneLauncher/sdl-orbis",
       "commit": "f92bd0e2edf3cda3d85dbd6bb16b64444b1f8c10",
-      "purpose": "SDL3 Orbis port",
-      "status": "candidate-not-built-in-horizon"
+      "purpose": "SDL 3.4.12 ABI module and virtual PS4 gamepad for Controlify; dummy video/audio; not the OpenGL renderer",
+      "status": "source-candidate-audited; native-video-audio-disabled"
     },
     {
       "name": "mesa-orbis",
       "repository": "CyreneLauncher/mesa-orbis",
-      "commit": "c93afff6d1a2efbb8654b46c639361efee3ebb8e",
+      "commit": "4c1edb141f5e0a6ad4b7603c0e49bda1dcfe7a1e",
       "purpose": "Mesa/OpenGL graphics backend",
-      "status": "candidate-not-built-in-horizon"
+      "status": "source-revision-aligned-to-lwjgl-3.4.3-dependency; release-build-not-integrated",
+      "expected_by": "CyreneLauncher/lwjgl-orbis dependencies.lock.json",
+      "expected_release_sha256": "a43c1882c3acdfc05bed7b3a0174ec5f452dc8fd95061522936a9b9eede77b13"
     },
     {
       "name": "lwjgl-orbis",
       "repository": "CyreneLauncher/lwjgl-orbis",
       "commit": "ac58aa74a0800eb3c7eb1da87123486c4d25587a",
-      "purpose": "LWJGL Java/native adapters",
-      "status": "candidate-not-built-in-horizon"
+      "purpose": "LWJGL 3.4.3 Java facade for Minecraft 26.3, GLFW-to-Orbis graphics facade, SDL3 Java facade, native PRXs",
+      "status": "source-candidate-audited; mesa-dependency-aligned; binaries-not-built-in-horizon"
     },
     {
       "name": "openal-soft-orbis",
@@ -51,5 +53,15 @@
     "minecraft_26_3_backend": "SDL3",
     "older_glfw_lwjgl_profiles_are_not_accepted": true
   },
-  "status": "source-revisions-pinned-for-audit-only"
+  "status": "source-audit-updated; native-runner-and-graphics-stack-not-integrated",
+  "integration_audit": {
+    "minecraft_26_3_lwjgl": "3.4.3",
+    "sdl_orbis_version": "3.4.12",
+    "sdl_native_video": "disabled",
+    "sdl_native_audio": "disabled",
+    "game_graphics_path": "LWJGL 3.4.3 Orbis GLFW facade -> Mesa platform PRX -> Mesa EGL/radeonsi/RADV",
+    "game_input_path": "LWJGL 3.4.3 SDL facade -> Orbis SDL 3.4.12 -> virtual DualShock 4 gamepad",
+    "audio_path": "LWJGL OpenAL -> OpenAL Soft Orbis AudioOut PRX",
+    "java_bootstrap": "JNI runner must configure runtime, run PRX initializers, create JVM and call bootstrap JAR"
+  }
 }
