@@ -20,11 +20,11 @@ impl LauncherConfig {
         let value = self.minecraft_dir.as_ref()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if value.contains('\\n') || value.contains('\\r') {
+        if value.contains('\n') || value.contains('\r') {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "path contains a line break"));
         }
         let temp = path.as_ref().with_extension("tmp");
-        fs::write(&temp, format!("{CONFIG_HEADER}\\n{value}\\n"))?;
+        fs::write(&temp, format!("{CONFIG_HEADER}\n{value}\n"))?;
         fs::rename(temp, path)?;
         Ok(())
     }
