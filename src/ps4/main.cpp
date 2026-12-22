@@ -21,7 +21,7 @@ Screen screen = Screen::Home;
 bool running = true;
 bool importScanned = false;
 bool importFound = false;
-char importStatus[128] = "PRESS IMPORT TO SEARCH";
+char importStatus[256] = "PRESS IMPORT TO SEARCH";
 char importPath[1024] = {};
 
 bool isDirectory(const std::string& path) {
@@ -337,7 +337,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,930,365,"RUST CORE",2,{235,242,255,255});
         text(r,930,395,"TESTED",2,{100,220,160,255});
         text(r,930,455,"PS4 UI",2,{235,242,255,255});
-        text(r,930,485,"1.10 DEV",2,{255,197,95,255});
+        text(r,930,485,"1.15 DEV",2,{255,197,95,255});
         text(r,84,620,importStatus,1,{255,197,95,255});
         text(r,84,650,"UP DOWN  SELECT  BACK",2,{130,154,180,255});
     } else if (screen == Screen::Import) {
