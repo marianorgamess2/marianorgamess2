@@ -120,7 +120,7 @@ bool configureAndInitialize(int32_t module, const char* label, char* message, st
 
 constexpr int INPUT_WORDS = 17;
 constexpr int INPUT_TYPE = 0, INPUT_RAW_KEY = 1, INPUT_SCALAR = 2, INPUT_MODIFIERS = 3;
-constexpr int INPUT_X = 4, INPUT_Y = 5, INPUT_BUTTON = 6, INPUT_WHEEL = 16;
+constexpr int INPUT_X = 4, INPUT_Y = 5, INPUT_BUTTON = 6, INPUT_FOCUS = 15, INPUT_WHEEL = 16;
 constexpr int INPUT_KEY_DOWN = 3, INPUT_KEY_UP = 4, INPUT_TEXT = 5, INPUT_MOTION = 7;
 constexpr int INPUT_BUTTON_DOWN = 8, INPUT_BUTTON_UP = 9, INPUT_WHEEL_EVENT = 10;
 std::deque<std::array<jint, INPUT_WORDS>> inputQueue;
@@ -246,8 +246,8 @@ void processInputEvent(const SDL_Event& event) {
 
 jint JNICALL nativeInputStart(JNIEnv*, jclass) {
     inputQueue.clear();
-    std::fill(std::begin(inputKeys), std::end(inputKeys), false);
-    std::fill(std::begin(joyKeys), std::end(joyKeys), false);
+    std::fill(inputKeys, inputKeys + 256, false);
+    std::fill(joyKeys, joyKeys + 256, false);
     SDL_JoystickEventState(SDL_ENABLE);
     SDL_EventState(SDL_TEXTINPUT, SDL_ENABLE);
     return 0;
