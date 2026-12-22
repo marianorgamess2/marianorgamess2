@@ -87,6 +87,17 @@ jobs:
           source ./env.sh
           export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
           mkdir -p "$GITHUB_WORKSPACE/out"
+          # Locate the OpenOrbis runtime PRXs wherever this SDK bundle stores them.
+          # make-pkg.sh copies them from sdk/src/modules, so normalize their location first.
+          mkdir -p "$OO_PS4_TOOLCHAIN/src/modules"
+          for module in libc libSceFios2; do
+            found="$(find "$OO_PS4_TOOLCHAIN" -type f -name "$module.prx" -print -quit)"
+            if [ -z "$found" ]; then
+              echo "::error::Required OpenOrbis runtime module $module.prx is absent from the SDK bundle"
+              exit 1
+            fi
+            cp "$found" "$OO_PS4_TOOLCHAIN/src/modules/$module.prx"
+          done
           PKG_SCRIPT="$(find "$GITHUB_WORKSPACE/orbis-sdk-v1" -path "*/scripts/ps4/make-pkg.sh" -print -quit)"
           test -n "$PKG_SCRIPT"
           "$PKG_SCRIPT" \
