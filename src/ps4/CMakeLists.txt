@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(horizon_launcher LANGUAGES CXX)
+project(horizon_launcher LANGUAGES C CXX)
 
 if(NOT DEFINED ORBIS_COMPAT_DIR OR NOT PS4)
   message(FATAL_ERROR "This target must be configured with the Orbis SDK toolchain.")
