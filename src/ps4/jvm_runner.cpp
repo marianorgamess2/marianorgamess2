@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include <sys/stat.h>
+#include <dirent.h>
 
 namespace {
 constexpr const char* JAVA_HOME = "/data/horizon/runtime25";
@@ -33,6 +34,48 @@ bool directoryExists(const char* path) {
 bool fileExists(const char* path) {
     struct stat st {};
     return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+bool collectJars(const std::string& root, int depth, std::vector<std::string>& jars) {
+    if (depth < 0) return true;
+    DIR* dir = opendir(root.c_str());
+    if (!dir) return false;
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(dir)) != nullptr) {
+        if (!std::strcmp(entry->d_name, ".") || !std::strcmp(entry->d_name, "..")) continue;
+        const std::string path = root + "/" + entry->d_name;
+        struct stat st {};
+        if (lstat(path.c_str(), &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) {
+            if (depth > 0) collectJars(path, depth - 1, jars);
+        } else if (S_ISREG(st.st_mode)) {
+            const std::size_t n = path.size();
+            if (n >= 4 && path.compare(n - 4, 4, ".jar") == 0) jars.push_back(path);
+        }
+    }
+    closedir(dir);
+    return true;
+}
+
+bool buildMinecraftClassPath(std::string& classPath, char* message, std::size_t size) {
+    const std::string adapter =
+        "/app0/assets/graphics/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar";
+    if (!fileExists(BOOTSTRAP_JAR) || !fileExists(adapter.c_str())) {
+        report(message, size, "JNI: bootstrap or LWJGL 3.4.3 Orbis adapter JAR missing");
+        return false;
+    }
+    std::vector<std::string> jars;
+    const std::string libraries = std::string(GAME_HOME) + "/libraries";
+    const std::string versionJar = std::string(GAME_HOME) + "/versions/26.3/26.3.jar";
+    if (!directoryExists(libraries.c_str()) || !fileExists(versionJar.c_str())) {
+        report(message, size, "JNI: Minecraft 26.3 libraries or client JAR missing");
+        return false;
+    }
+    collectJars(libraries, 12, jars);
+    std::sort(jars.begin(), jars.end());
+    classPath = std::string(BOOTSTRAP_JAR) + ":" + adapter;
+    for (const auto& jar : jars) classPath += ":" + jar;
+    classPath += ":" + versionJar;
+    return true;
 }
 
 int32_t loadModule(const std::string& path) {
@@ -112,7 +155,12 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         return false;
     }
 
-    std::string classPath = std::string("-Djava.class.path=") + BOOTSTRAP_JAR;
+    std::string minecraftClassPath;
+    if (!buildMinecraftClassPath(minecraftClassPath, message, messageSize)) {
+        vm->DestroyJavaVM();
+        return false;
+    }
+    std::string classPath = std::string("-Djava.class.path=") + minecraftClassPath;
     std::string javaHome = std::string("-Djava.home=") + JAVA_HOME;
     std::string userDir = std::string("-Duser.dir=") + GAME_HOME;
     std::string tempDir = std::string("-Djava.io.tmpdir=") + TEMP_HOME;
@@ -183,6 +231,6 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         std::snprintf(message, messageSize, "JNI: DestroyJavaVM returned %d", int(destroyResult));
         return false;
     }
-    report(message, messageSize, "JAVA 25 + JNI OK - NATIVE PRXS PACKAGED; LWJGL JAVA ADAPTER PENDING");
+    report(message, messageSize, "JAVA 25 + JNI OK - LWJGL 3.4.3 ADAPTER AND GAME CLASSPATH READY; CLIENT BOOTSTRAP PENDING");
     return true;
 }
