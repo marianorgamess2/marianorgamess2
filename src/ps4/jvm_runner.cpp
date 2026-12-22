@@ -69,8 +69,11 @@ bool buildMinecraftClassPath(std::string& classPath, char* message, std::size_t 
     std::vector<std::string> jars;
     const std::string libraries = std::string(GAME_HOME) + "/libraries";
     const std::string versionJar = std::string(GAME_HOME) + "/versions/26.3/26.3.jar";
-    if (!directoryExists(libraries.c_str()) || !fileExists(versionJar.c_str())) {
-        report(message, size, "JNI: Minecraft 26.3 libraries or client JAR missing");
+    const std::string lwjglCore =
+        libraries + "/org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3.jar";
+    if (!directoryExists(libraries.c_str()) || !fileExists(versionJar.c_str()) ||
+        !fileExists(lwjglCore.c_str())) {
+        report(message, size, "JNI: Minecraft 26.3 client JAR or LWJGL 3.4.3 core library missing");
         return false;
     }
     collectJars(libraries, 12, jars);
@@ -254,7 +257,7 @@ jint JNICALL nativeInputStart(JNIEnv*, jclass) {
 }
 void JNICALL nativeInputStop(JNIEnv*, jclass) {
     inputQueue.clear();
-    std::fill(std::begin(joyKeys), std::end(joyKeys), false);
+    std::fill(joyKeys, joyKeys + 256, false);
 }
 void JNICALL nativeInputSetPointer(JNIEnv*, jclass, jint x, jint y) {
     SDL_WarpMouseInWindow(nullptr, x, y);
