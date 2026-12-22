@@ -1,5 +1,7 @@
 #include <SDL2/SDL.h>
+#ifndef HORIZON_UI_ONLY
 #include "jvm_runner.h"
+#endif
 #include <orbis/Sysmodule.h>
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
@@ -15,6 +17,11 @@
 namespace {
 constexpr int W = 1280;
 constexpr int H = 720;
+#ifdef HORIZON_UI_ONLY
+constexpr bool UI_ONLY_BUILD = true;
+#else
+constexpr bool UI_ONLY_BUILD = false;
+#endif
 constexpr const char* JAVA_HOME = "/data/horizon/runtime25";
 constexpr const char* JAVA_BUNDLE = "/app0/assets/runtime25";
 enum class Screen { Home, Worlds, Multiplayer, Packs, Import, Settings };
@@ -385,6 +392,10 @@ void cycleSection(int delta) {
     setScreen(sections[(current+delta+5)%5]);
 }
 void confirm() {
+#ifdef HORIZON_UI_ONLY
+    if (screen == Screen::Home && selected == 2) addLocalProfile();
+    else std::snprintf(importStatus, sizeof(importStatus), "UI TEST BUILD - MINECRAFT START DISABLED");
+#else
     if(screen==Screen::Home) {
         if(selected==0) {
             if(!minecraft263FilesPresent()) std::snprintf(importStatus,sizeof(importStatus),"MINECRAFT 26.3 FILES MISSING - IMPORT .MINECRAFT");
@@ -396,6 +407,7 @@ void confirm() {
     else if(screen==Screen::Settings) {
         if(selected==0){setScreen(Screen::Import);scanForMinecraft();} else back();
     } else std::snprintf(importStatus,sizeof(importStatus),"CONTENT BACKEND NOT CONNECTED YET");
+#endif
 }
 void back(){setScreen(Screen::Home);}
 
@@ -457,7 +469,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     }
     fill(r,0,0,W,5,{145,91,255,255});
     text(r,38,30,"HORIZON",4,{245,240,255,255});
-    text(r,40,67,"JAVA EDITION",1,{160,139,205,255});
+    text(r,40,67,UI_ONLY_BUILD?"UI PREVIEW BUILD":"JAVA EDITION",1,{160,139,205,255});
     const char* tabs[]={"HOME","WORLDS","MULTI","PACKS","SETTINGS"};
     const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
     for(int i=0;i<5;++i){
@@ -482,7 +494,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     fill(r,46,505,198,62,{29,26,49,255});text(r,60,522,"MINECRAFT",2,{236,230,248,255});
     text(r,60,547,"JAVA 26.3",1,{164,145,195,255});
     text(r,48,590,"STORAGE",1,{183,155,226,255});text(r,48,615,"/DATA/HORIZON",1,{135,126,157,255});
-    text(r,48,620,"HORIZON 1.16",1,{161,130,218,255});
+    text(r,48,620,UI_ONLY_BUILD?"LAUNCHER UI TEST":"HORIZON 1.16",1,{161,130,218,255});
     const int X=292;
     if(screen==Screen::Home){
         const char* subTabs[]={"OVERVIEW","MODS","WORLDS","MULTI","PACKS"};
@@ -495,7 +507,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,X,240,"ADVENTURE STARTS HERE",2,{169,145,207,255});
         fill(r,X,265,590,300,{28,23,48,255});fill(r,X,265,590,4,{151,91,255,255});
         text(r,X+28,292,"JAVA EDITION",2,{181,153,229,255});text(r,X+28,335,"MINECRAFT 26.3",3,{246,241,255,255});
-        text(r,X+28,382,"LOCAL INSTANCE / JAVA 25",1,{162,146,189,255});
+        text(r,X+28,382,UI_ONLY_BUILD?"VISUAL PREVIEW - NO GAME BACKEND":"LOCAL INSTANCE / JAVA 25",1,{162,146,189,255});
         const char* actions[]={"PLAY","IMPORT GAME FILES","PROFILE OPTIONS"};
         for(int i=0;i<3;++i){int y=420+i*46;bool active=i==selected;
             fill(r,X+24,y,535,36,active?SDL_Color{89,51,135,255}:SDL_Color{39,31,61,255});
@@ -503,7 +515,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         fill(r,X+24,static_cast<int>(selectionY),4,36,{205,151,255,255});
         fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
         text(r,922,324,minecraft263FilesPresent()?"GAME FILES FOUND":"GAME FILES MISSING",1,minecraft263FilesPresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
-        text(r,922,359,java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED",1,java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
+        text(r,922,359,UI_ONLY_BUILD?"GAME BACKEND DISABLED":(java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED"),1,UI_ONLY_BUILD?SDL_Color{255,190,112,255}:(java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255}));
         fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"CAPTURES / CHANGELOG",1,{181,153,229,255});
         text(r,922,481,"NO CAPTURES AVAILABLE",1,{233,226,247,255});text(r,922,510,"1.16 REDESIGN IN PROGRESS",1,{162,146,189,255});
         text(r,X,600,importStatus,1,{255,197,120,255});text(r,X,645,"UP DOWN SELECT  L R CHANGE SECTION",1,{139,128,163,255});
@@ -562,7 +574,7 @@ int main(int, char**) {
         return 4;
     }
 
-    SDL_Window* window = SDL_CreateWindow("Horizon Launcher", SDL_WINDOWPOS_CENTERED,
+    SDL_Window* window = SDL_CreateWindow("Launcher UI TEST", SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED, W, H, 0);
     if (!window) {
         std::printf("Horizon window failed: %s\n", SDL_GetError());
