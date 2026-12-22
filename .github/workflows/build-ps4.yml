@@ -95,6 +95,56 @@ jobs:
             test -s "$RUNNER_TEMP/openorbis-source/src/modules/$module/$module.prx"
           done
 
+      - name: Download, verify and stage the Orbis Java 25 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/jre25-orbis-x86_64.tar.xz"
+          EXTRACT="$RUNNER_TEMP/java25-extract"
+          curl -fL --retry 3 \
+            "https://github.com/CyreneLauncher/orbis-openjdk/releases/download/download/jre25-orbis-x86_64.tar.xz" \
+            -o "$ARCHIVE"
+          echo "e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032  $ARCHIVE" | sha256sum -c -
+          mkdir -p "$EXTRACT"
+          tar -xJf "$ARCHIVE" -C "$EXTRACT"
+          JVM_FILE="$(find "$EXTRACT" \\( -type f -o -type l \\) -path '*/lib/server/libjvm.prx' -print -quit)"
+          test -n "$JVM_FILE"
+          RUNTIME_ROOT="${JVM_FILE%/lib/server/libjvm.prx}"
+          test -s "$RUNTIME_ROOT/lib/modules"
+          test -s "$RUNTIME_ROOT/lib/orbis-modules.list"
+          # Reject escaping or directory symlinks; file symlinks are packaged as regular files.
+          python3 - "$RUNTIME_ROOT" <<'PY'
+          import os, sys
+          root = os.path.realpath(sys.argv[1])
+          for base, dirs, files in os.walk(root, followlinks=False):
+              for name in list(dirs) + files:
+                  path = os.path.join(base, name)
+                  if not os.path.islink(path):
+                      continue
+                  target = os.path.realpath(path)
+                  if os.path.commonpath((root, target)) != root:
+                      raise SystemExit(f"runtime symlink escapes runtime root: {path}")
+                  if os.path.isdir(path):
+                      raise SystemExit(f"unsupported directory symlink in runtime: {path}")
+                  if not os.path.isfile(path):
+                      raise SystemExit(f"broken runtime symlink: {path}")
+          print("Java 25 runtime paths and symlinks validated")
+          PY
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/CyreneLauncher/orbis-openjdk/82edc43c2020f675d44d133d6f27f5d28e675be9/LICENSE" \
+            -o "$RUNTIME_ROOT/OPENJDK-LICENSE.txt"
+          cat > "$RUNTIME_ROOT/RUNTIME-SOURCE.txt" <<'EOF'
+          Orbis OpenJDK 25 runtime
+          Source repository: https://github.com/CyreneLauncher/orbis-openjdk
+          Source revision: 82edc43c2020f675d44d133d6f27f5d28e675be9
+          Runtime asset: jre25-orbis-x86_64.tar.xz
+          Runtime asset SHA-256: e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032
+          License: see OPENJDK-LICENSE.txt and the notices retained in the upstream runtime.
+          The corresponding source and build scripts are published at the source revision above.
+          EOF
+          echo "HORIZON_JAVA25_ROOT=$RUNTIME_ROOT" >> "$GITHUB_ENV"
+          echo "Java 25 runtime staged from pinned upstream release"
+
       - name: Build Horizon 1.10 PKG
         shell: bash
         run: |
@@ -116,6 +166,15 @@ jobs:
               exit 1
             fi
           done
+          test -d "$HORIZON_JAVA25_ROOT"
+          JAVA25_FILES=0
+          while IFS= read -r -d '' file; do
+            rel="${file#"$HORIZON_JAVA25_ROOT"/}"
+            PKG_EXTRAS+=(--extra "$file:assets/runtime25/$rel")
+            JAVA25_FILES=$((JAVA25_FILES + 1))
+          done < <(find "$HORIZON_JAVA25_ROOT" \\( -type f -o -type l \\) -print0)
+          test "$JAVA25_FILES" -gt 0
+          echo "Bundling $JAVA25_FILES Java 25 runtime files into assets/runtime25"
           "$PKG_SCRIPT" \
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
@@ -133,6 +192,9 @@ jobs:
           # Validate the actual mandatory application metadata and icon.
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/param.sfo"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/icon0.png"
+          test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/server/libjvm.prx"
+          test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/modules"
+          test -s "$GITHUB_WORKSPACE/out/pkg-stage/assets/runtime25/lib/orbis-modules.list"
           echo "PKG metadata and icon checks passed"
           ls -lh "$PKG"
 
