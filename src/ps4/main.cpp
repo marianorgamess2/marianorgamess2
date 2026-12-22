@@ -41,6 +41,8 @@ constexpr int MAX_LOCAL_PROFILES = 4;
 char localProfiles[MAX_LOCAL_PROFILES][32] = {"Player"};
 int localProfileCount = 1;
 int activeLocalProfile = 0;
+char contentItems[8][80] = {};
+int contentItemCount = 0;
 
 bool isDirectory(const std::string& path) {
     struct stat st {};
@@ -292,6 +294,35 @@ void scanForMinecraft() {
     std::snprintf(importStatus, sizeof(importStatus), "NOT FOUND - CHECK FOLDER CONTENTS");
 }
 
+void appendContentDirectory(const char* path, const char* prefix, bool directoriesOnly) {
+    if (contentItemCount >= 8) return;
+    DIR* dir = opendir(path);
+    if (!dir) return;
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(dir)) != nullptr && contentItemCount < 8) {
+        if (!std::strcmp(entry->d_name, ".") || !std::strcmp(entry->d_name, "..")) continue;
+        std::string full = std::string(path) + "/" + entry->d_name;
+        struct stat st{};
+        if (lstat(full.c_str(), &st) != 0) continue;
+        if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) continue;
+        if (directoriesOnly && !S_ISDIR(st.st_mode)) continue;
+        std::snprintf(contentItems[contentItemCount], sizeof(contentItems[0]),
+                      "%s %s", prefix, entry->d_name);
+        ++contentItemCount;
+    }
+    closedir(dir);
+}
+
+void scanContentForScreen(Screen target) {
+    contentItemCount = 0;
+    if (target == Screen::Worlds) {
+        appendContentDirectory("/data/horizon/.minecraft/saves", "WORLD", true);
+    } else if (target == Screen::Packs) {
+        appendContentDirectory("/data/horizon/.minecraft/mods", "MOD", false);
+        appendContentDirectory("/data/horizon/.minecraft/resourcepacks", "PACK", false);
+    }
+}
+
 const uint8_t* glyph(char c) {
     static const uint8_t blank[7] = {};
     static const uint8_t font[36][7] = {
@@ -347,7 +378,7 @@ void change(int delta) {
     if (next != selected) selectionPulse = 1.0f;
     selected = next;
 }
-void setScreen(Screen next) { if(screen!=next){screen=next;selected=0;selectionPulse=1.0f;screenChangedAt=SDL_GetTicks();} }
+void setScreen(Screen next) { if(screen!=next){screen=next;selected=0;selectionPulse=1.0f;screenChangedAt=SDL_GetTicks();scanContentForScreen(next);} }
 void cycleSection(int delta) {
     const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
     int current=0; for(int i=0;i<5;++i) if(sections[i]==screen) current=i;
@@ -484,8 +515,10 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         const char* detail=screen==Screen::Worlds?"WORLD DISCOVERY AND LAUNCH ARE NOT CONNECTED":(screen==Screen::Multiplayer?"SERVER AUTHENTICATION AND CONNECTION NOT WIRED":"MOD LOADING AND PACK INSTALLATION NOT CONNECTED");
         text(r,X,151,heading,3,{246,241,255,255});text(r,X,194,sub,1,{169,145,207,255});
         fill(r,X,235,895,330,{25,21,44,255});text(r,X+28,270,card,2,{185,157,229,255});
-        text(r,X+28,325,empty,2,{242,235,252,255});text(r,X+28,365,detail,1,{163,147,190,255});
-        text(r,X+28,405,"THIS SECTION IS A UI FOUNDATION; BACKEND WORK REMAINS",1,{163,147,190,255});
+        if(contentItemCount==0) text(r,X+28,325,empty,2,{242,235,252,255});
+        else for(int i=0;i<contentItemCount&&i<6;++i)
+            text(r,X+28,320+i*34,contentItems[i],1,{242,235,252,255});
+        text(r,X+28,535,detail,1,{163,147,190,255});
         text(r,X,610,"SECTION STATUS: DEVELOPMENT",1,{255,197,120,255});
     }else if(screen==Screen::Import){
         text(r,X,151,"IMPORT GAME FILES",3,{246,241,255,255});text(r,X,194,"SCAN USB AND DATA STORAGE",1,{169,145,207,255});
