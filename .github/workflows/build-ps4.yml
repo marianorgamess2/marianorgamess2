@@ -35,7 +35,7 @@ jobs:
           tar -xzf orbis-sdk-v1.tar.gz
           test -d orbis-sdk-v1
 
-      - name: Cross-compile Horizon 1.04
+      - name: Cross-compile Horizon 1.06
         shell: bash
         run: |
           set -euo pipefail
@@ -79,7 +79,20 @@ jobs:
           test -s "$LIBDIR/libcrypto.so.1.1"
           echo "PS4_PKGTOOL_OPENSSL_LIB=$LIBDIR" >> "$GITHUB_ENV"
 
-      - name: Build Horizon 1.04 PKG
+      - name: Build official OpenOrbis runtime stub modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/orbis-sdk-v1"
+          source ./env.sh
+          export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
+          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git "$RUNNER_TEMP/openorbis-source"
+          for module in libc libSceFios2; do
+            make -C "$RUNNER_TEMP/openorbis-source/src/modules/$module"
+            test -s "$RUNNER_TEMP/openorbis-source/src/modules/$module/$module.prx"
+          done
+
+      - name: Build Horizon 1.06 PKG
         shell: bash
         run: |
           set -euo pipefail
@@ -89,19 +102,15 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out"
           PKG_SCRIPT="$(find "$GITHUB_WORKSPACE/orbis-sdk-v1" -path "*/scripts/ps4/make-pkg.sh" -print -quit)"
           test -n "$PKG_SCRIPT"
-          # Some OpenOrbis distributions place the two runtime stub PRXs in
-          # src/modules; the sample tree also carries copies under samples/piglet.
-          # The packager only checks src/modules, so pass the sample copies explicitly
-          # when that is the only location available.
           PKG_EXTRAS=()
           for module in libc libSceFios2; do
-            if [[ -f "$OO_PS4_TOOLCHAIN/src/modules/$module.prx" ]]; then
-              echo "Runtime module available in src/modules: $module.prx"
-            elif [[ -f "$OO_PS4_TOOLCHAIN/samples/piglet/sce_module/$module.prx" ]]; then
-              echo "Including runtime module from SDL/Piglet sample: $module.prx"
-              PKG_EXTRAS+=(--extra "$OO_PS4_TOOLCHAIN/samples/piglet/sce_module/$module.prx:sce_module/$module.prx")
+            candidate="$RUNNER_TEMP/openorbis-source/src/modules/$module/$module.prx"
+            if [[ -s "$candidate" ]]; then
+              echo "Including freshly built OpenOrbis module: $module.prx"
+              PKG_EXTRAS+=(--extra "$candidate:sce_module/$module.prx")
             else
-              echo "Runtime module not present in SDK bundle: $module.prx"
+              echo "ERROR: expected OpenOrbis runtime module was not built: $candidate"
+              exit 1
             fi
           done
           "$PKG_SCRIPT" \
@@ -126,7 +135,7 @@ jobs:
           echo "PKG metadata and icon checks passed"
           ls -lh "$PKG"
 
-      - name: Upload Horizon 1.04 graphical PKG
+      - name: Upload Horizon 1.06 graphical PKG
         uses: actions/upload-artifact@v4
         with:
           name: horizon-launcher-1.05-ps4
