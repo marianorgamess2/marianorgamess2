@@ -13,8 +13,8 @@
     "asset": "jre25-orbis-x86_64.tar.xz",
     "url": "https://github.com/CyreneLauncher/orbis-openjdk/releases/download/download/jre25-orbis-x86_64.tar.xz",
     "size_bytes": 25953632,
-    "sha256": "e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbccba2457032",
-    "status": "candidate-not-yet-integrated"
+    "sha256": "e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032",
+    "status": "bundled-in-ps4-pkg; first-Play-copy-to-data-pending-hardware-test"
   },
   "graphics_backend": {
     "minecraft_window_input": "SDL3",
