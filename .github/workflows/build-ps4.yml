@@ -107,7 +107,7 @@ jobs:
           echo "e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032  $ARCHIVE" | sha256sum -c -
           mkdir -p "$EXTRACT"
           tar -xJf "$ARCHIVE" -C "$EXTRACT"
-          JVM_FILE="$(find "$EXTRACT" \\( -type f -o -type l \\) -path '*/lib/server/libjvm.prx' -print -quit)"
+          JVM_FILE="$(find "$EXTRACT" -path '*/lib/server/libjvm.prx' -print -quit)"
           test -n "$JVM_FILE"
           RUNTIME_ROOT="${JVM_FILE%/lib/server/libjvm.prx}"
           test -s "$RUNTIME_ROOT/lib/modules"
@@ -172,7 +172,7 @@ jobs:
             rel="${file#"$HORIZON_JAVA25_ROOT"/}"
             PKG_EXTRAS+=(--extra "$file:assets/runtime25/$rel")
             JAVA25_FILES=$((JAVA25_FILES + 1))
-          done < <(find "$HORIZON_JAVA25_ROOT" \\( -type f -o -type l \\) -print0)
+          done < <(find "$HORIZON_JAVA25_ROOT" -type f -print0; find "$HORIZON_JAVA25_ROOT" -type l -print0)
           test "$JAVA25_FILES" -gt 0
           echo "Bundling $JAVA25_FILES Java 25 runtime files into assets/runtime25"
           "$PKG_SCRIPT" \
