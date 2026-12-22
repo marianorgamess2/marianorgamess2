@@ -1,4 +1,4 @@
-name: Build Horizon Launcher 1.15 PS4 (JVM loader diagnostics)
+name: Build Horizon Launcher 1.16 PS4 (HorizonMC UI)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    name: Cross-compile, inspect and package Horizon 1.15
+    name: Cross-compile, inspect and package Horizon 1.16
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -57,7 +57,7 @@ jobs:
           tar -xzf orbis-sdk-v1.tar.gz
           test -d orbis-sdk-v1
 
-      - name: Cross-compile Horizon 1.10
+      - name: Cross-compile Horizon 1.16
         shell: bash
         run: |
           set -euo pipefail
@@ -305,7 +305,7 @@ jobs:
           echo "HORIZON_GRAPHICS_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Orbis graphics release assets verified and staged"
 
-      - name: Build Horizon 1.15 PKG
+      - name: Build Horizon 1.16 PKG
         shell: bash
         run: |
           set -euo pipefail
@@ -384,10 +384,10 @@ jobs:
           echo "PKG metadata and icon checks passed"
           ls -lh "$PKG"
 
-      - name: Upload Horizon 1.15 graphical PKG
+      - name: Upload Horizon 1.16 graphical PKG
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-launcher-1.15-ps4
+          name: horizon-launcher-1.16-ps4
           path: out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg
           if-no-files-found: error
           retention-days: 14
