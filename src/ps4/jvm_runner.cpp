@@ -14,6 +14,7 @@
 #include <array>
 #include <deque>
 #include <dirent.h>
+#include <cerrno>
 
 namespace {
 constexpr const char* JAVA_HOME = "/data/horizon/runtime25";
@@ -100,6 +101,52 @@ bool buildMinecraftClassPath(std::string& classPath, char* message, std::size_t 
     for (const auto& jar : jars) classPath += ":" + jar;
     classPath += ":" + versionJar;
     return true;
+}
+
+bool makeRuntimePrxsExecutable(const std::string& root, int depth, int& changed) {
+    if (depth < 0) return false;
+    DIR* dir = opendir(root.c_str());
+    if (!dir) {
+        logLine("PRX_PERMISSION_SCAN_OPEN_FAILED path=%s errno=%d", root.c_str(), errno);
+        return false;
+    }
+    bool ok = true;
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(dir)) != nullptr) {
+        if (!std::strcmp(entry->d_name, ".") || !std::strcmp(entry->d_name, "..")) continue;
+        const std::string path = root + "/" + entry->d_name;
+        struct stat st {};
+        if (lstat(path.c_str(), &st) != 0) {
+            logLine("PRX_PERMISSION_STAT_FAILED path=%s errno=%d", path.c_str(), errno);
+            ok = false;
+            continue;
+        }
+        if (S_ISDIR(st.st_mode)) {
+            if (!makeRuntimePrxsExecutable(path, depth - 1, changed)) ok = false;
+            continue;
+        }
+        const std::size_t n = path.size();
+        if (!S_ISREG(st.st_mode) || n < 4 || path.compare(n - 4, 4, ".prx") != 0) continue;
+        const mode_t wanted = static_cast<mode_t>((st.st_mode & 0777) | S_IXUSR | S_IXGRP | S_IXOTH);
+        errno = 0;
+        if (chmod(path.c_str(), wanted) != 0) {
+            logLine("PRX_CHMOD_FAILED path=%s mode=%04o errno=%d", path.c_str(),
+                    static_cast<unsigned int>(st.st_mode & 07777), errno);
+            ok = false;
+            continue;
+        }
+        struct stat after {};
+        if (stat(path.c_str(), &after) != 0 || (after.st_mode & 0111) == 0) {
+            logLine("PRX_EXEC_PERMISSION_MISSING path=%s errno=%d", path.c_str(), errno);
+            ok = false;
+            continue;
+        }
+        ++changed;
+        logLine("PRX_PERMISSION_OK path=%s mode=%04o", path.c_str(),
+                static_cast<unsigned int>(after.st_mode & 07777));
+    }
+    closedir(dir);
+    return ok;
 }
 
 int32_t loadModule(const std::string& path) {
@@ -384,6 +431,14 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         report(message, messageSize, "JNI: game or temporary directory is missing");
         return false;
     }
+
+    int executablePrxCount = 0;
+    if (!makeRuntimePrxsExecutable(JAVA_HOME, 12, executablePrxCount)) {
+        report(message, messageSize, "JNI: could not set executable permissions on Java runtime PRX files");
+        logLine("PRX_PERMISSION_SCAN_FAILED changed=%d", executablePrxCount);
+        return false;
+    }
+    logLine("PRX_PERMISSION_SCAN_OK executable_prx_count=%d", executablePrxCount);
 
     int32_t jvmHandle = -1;
     if (!loadJdkVm(message, messageSize, jvmHandle)) {
