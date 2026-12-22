@@ -1,4 +1,5 @@
 #include <SDL2/SDL.h>
+#include "jvm_runner.h"
 #include <orbis/Sysmodule.h>
 #include <algorithm>
 #include <cstdint>
@@ -286,8 +287,10 @@ void confirm() {
                 std::snprintf(importStatus, sizeof(importStatus), "MINECRAFT 26.3 FILES MISSING - IMPORT .MINECRAFT");
             } else if (!installBundledJava25()) {
                 // installBundledJava25() reports the exact installation failure.
+            } else if (!ensureDirectory("/data/horizon/tmp")) {
+                std::snprintf(importStatus, sizeof(importStatus), "JNI TEST FAILED - CANNOT CREATE TEMP FOLDER");
             } else {
-                std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 READY - JNI AND SDL3 GAME BACKEND STILL REQUIRED");
+                runJava25JniSmokeTest(importStatus, sizeof(importStatus));
             }
         } else if (selected == 1) {
             screen = Screen::Import;
