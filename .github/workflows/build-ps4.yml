@@ -101,10 +101,13 @@ jobs:
           set -euo pipefail
           ARCHIVE="$RUNNER_TEMP/jre25-orbis-x86_64.tar.xz"
           EXTRACT="$RUNNER_TEMP/java25-extract"
-          curl -fL --retry 3 \
-            "https://github.com/CyreneLauncher/orbis-openjdk/releases/download/download/jre25-orbis-x86_64.tar.xz" \
-            -o "$ARCHIVE"
-          echo "e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032  $ARCHIVE" | sha256sum -c -
+          BASE="https://github.com/CyreneLauncher/orbis-openjdk/releases/download/download"
+          curl -fL --retry 3 "$BASE/SHA256SUMS" -o "$RUNNER_TEMP/orbis-SHA256SUMS"
+          echo "9ef2775f2583f5fa4d3caca9ac9e6f092380c8c3c418a390db52cb8186694af2  $RUNNER_TEMP/orbis-SHA256SUMS" | sha256sum -c -
+          EXPECTED="$(awk '$2 == "jre25-orbis-x86_64.tar.xz" {print $1}' "$RUNNER_TEMP/orbis-SHA256SUMS")"
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          curl -fL --retry 3 "$BASE/jre25-orbis-x86_64.tar.xz" -o "$ARCHIVE"
+          echo "$EXPECTED  $ARCHIVE" | sha256sum -c -
           mkdir -p "$EXTRACT"
           tar -xJf "$ARCHIVE" -C "$EXTRACT"
           JVM_FILE="$(find "$EXTRACT" -path '*/lib/server/libjvm.prx' -print -quit)"
