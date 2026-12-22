@@ -31,7 +31,12 @@ jobs:
           print(r["url"])
           PY
           URL="$(python3 -c 'import json; print(json.load(open("runtime/runtime.lock.json"))["runtime"]["url"])')"
-          EXPECTED="$(python3 -c 'import json; print(json.load(open("runtime/runtime.lock.json"))["runtime"]["sha256"])')"
+          MANIFEST_SHA="$(python3 -c 'import json; print(json.load(open("runtime/runtime.lock.json"))["runtime"]["checksum_manifest"]["sha256"])')"
+          BASE="${URL%/*}"
+          curl --fail --location --retry 3 "$BASE/SHA256SUMS" -o "$RUNNER_TEMP/orbis-SHA256SUMS"
+          echo "$MANIFEST_SHA  $RUNNER_TEMP/orbis-SHA256SUMS" | sha256sum --check
+          EXPECTED="$(awk '$2 == "jre25-orbis-x86_64.tar.xz" {print $1}' "$RUNNER_TEMP/orbis-SHA256SUMS")"
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           curl --fail --location --retry 3 "$URL" -o "$RUNNER_TEMP/orbis-jre25.tar.xz"
           echo "$EXPECTED  $RUNNER_TEMP/orbis-jre25.tar.xz" | sha256sum --check
 
