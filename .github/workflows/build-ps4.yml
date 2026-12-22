@@ -1,4 +1,4 @@
-name: Build Horizon Launcher 1.03 PS4 validation
+name: Build Horizon Launcher 1.03 PS4 (firmware compatibility)
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Cross-compile, inspect and package Horizon 1.01
+    name: Cross-compile, inspect and package Horizon 1.03
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -35,7 +35,7 @@ jobs:
           tar -xzf orbis-sdk-v1.tar.gz
           test -d orbis-sdk-v1
 
-      - name: Cross-compile Horizon 1.01
+      - name: Cross-compile Horizon 1.03
         shell: bash
         run: |
           set -euo pipefail
