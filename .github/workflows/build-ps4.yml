@@ -175,7 +175,7 @@ jobs:
               if not path.is_file():
                   raise SystemExit(f"native module listed but missing: {path}")
           native_list = root / "lib/orbis-native-modules.list"
-          native_list.write_text("\\n".join(names[1:]) + "\\n", encoding="utf-8")
+          native_list.write_text("\n".join(names[1:]) + "\n", encoding="utf-8")
           print(f"Validated native PRX load order: {names}")
           PY
           curl -fL --retry 3 \
