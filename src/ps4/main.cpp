@@ -1,6 +1,8 @@
 #include <SDL2/SDL.h>
 #include "jvm_runner.h"
 #include <orbis/Sysmodule.h>
+#include <orbis/Pad.h>
+#include <orbis/UserService.h>
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -25,6 +27,9 @@ float cursorX = W * 0.5f, cursorY = H * 0.5f;
 float cursorTargetX = W * 0.5f, cursorTargetY = H * 0.5f;
 float selectionY = 270.0f;
 bool cursorVisible = true;
+int nativePadHandle = -1;
+bool nativeTouching = false;
+int nativeTouchWidth = 1920, nativeTouchHeight = 943;
 float selectionPulse = 0.0f;
 bool importScanned = false;
 bool importFound = false;
@@ -459,6 +464,24 @@ int main(int, char**) {
         SDL_Quit();
         return 3;
     }
+    // Use the native Orbis pad API for DS4 touch data: this SDL2 port does not
+    // define SDL_CONTROLLERTOUCHPAD events.
+    int userId = -1;
+    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE) >= 0 &&
+        sceSysmoduleLoadModule(ORBIS_SYSMODULE_INTERNAL_PAD) >= 0 &&
+        sceUserServiceInitialize(nullptr) >= 0 &&
+        sceUserServiceGetInitialUser(&userId) >= 0 &&
+        scePadInit() >= 0 && userId >= 0) {
+        nativePadHandle = scePadOpen(userId, ORBIS_PAD_PORT_TYPE_STANDARD, 0, nullptr);
+        if (nativePadHandle >= 0) {
+            OrbisPadInformation info{};
+            if (scePadGetControllerInformation(nativePadHandle, &info) == 0 &&
+                info.touchResolutionX > 0 && info.touchResolutionY > 0) {
+                nativeTouchWidth = info.touchResolutionX;
+                nativeTouchHeight = info.touchResolutionY;
+            }
+        }
+    }
     SDL_GameController* controller = SDL_NumJoysticks() > 0 && SDL_IsGameController(0) ? SDL_GameControllerOpen(0) : nullptr;
     SDL_Joystick* stick = (!controller && SDL_NumJoysticks() > 0) ? SDL_JoystickOpen(0) : nullptr;
     introStarted = SDL_GetTicks();
@@ -481,17 +504,6 @@ int main(int, char**) {
                     case SDLK_ESCAPE: back(); break;
                     default: break;
                 }
-            }
-            if (e.type == SDL_CONTROLLERTOUCHPADMOTION) {
-                cursorTargetX = std::max(0.0f, std::min(float(W - 1), e.ctouchpad.x * W));
-                cursorTargetY = std::max(0.0f, std::min(float(H - 1), e.ctouchpad.y * H));
-                cursorVisible = true;
-            }
-            if (e.type == SDL_CONTROLLERTOUCHPADDOWN) {
-                cursorTargetX = e.ctouchpad.x * W;
-                cursorTargetY = e.ctouchpad.y * H;
-                cursorVisible = true;
-                activateAt(static_cast<int>(cursorTargetX), static_cast<int>(cursorTargetY));
             }
             if (e.type == SDL_JOYHATMOTION) {
                 if (e.jhat.value & SDL_HAT_UP) change(-1);
@@ -522,9 +534,26 @@ int main(int, char**) {
                     activateAt(e.button.x, e.button.y);
             }
         }
+        if (nativePadHandle >= 0) {
+            OrbisPadData padData{};
+            if (scePadReadState(nativePadHandle, &padData) == 0 && padData.connected) {
+                const bool touching = padData.touch.fingers > 0;
+                if (touching) {
+                    cursorTargetX = std::max(0.0f, std::min(float(W - 1),
+                        float(padData.touch.touch[0].x) * W / float(nativeTouchWidth)));
+                    cursorTargetY = std::max(0.0f, std::min(float(H - 1),
+                        float(padData.touch.touch[0].y) * H / float(nativeTouchHeight)));
+                    cursorVisible = true;
+                    if (!nativeTouching)
+                        activateAt(static_cast<int>(cursorTargetX), static_cast<int>(cursorTargetY));
+                }
+                nativeTouching = touching;
+            }
+        }
         render(renderer, window);
         SDL_Delay(16);
     }
+    if (nativePadHandle >= 0) scePadClose(nativePadHandle);
     if (controller) SDL_GameControllerClose(controller);
     if (stick) SDL_JoystickClose(stick);
     SDL_DestroyRenderer(renderer);
