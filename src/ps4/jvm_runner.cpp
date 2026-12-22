@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdarg>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -25,6 +26,23 @@ struct LoadedModule {
     int32_t handle;
 };
 static std::vector<LoadedModule> loadedModules;
+
+constexpr const char* JVM_LOG_PATH = "/data/horizon/logs/jvm-loader.log";
+int lastModuleStartResult = 0;
+
+void logLine(const char* format, ...) {
+    struct stat logDir {};
+    if (stat("/data/horizon/logs", &logDir) != 0 || !S_ISDIR(logDir.st_mode))
+        mkdir("/data/horizon/logs", 0777);
+    FILE* file = std::fopen(JVM_LOG_PATH, "ab");
+    if (!file) return;
+    va_list args;
+    va_start(args, format);
+    std::vfprintf(file, format, args);
+    va_end(args);
+    std::fputc('\n', file);
+    std::fclose(file);
+}
 
 void report(char* out, std::size_t size, const char* message) {
     if (out && size) std::snprintf(out, size, "%s", message ? message : "UNKNOWN JNI ERROR");
@@ -87,8 +105,22 @@ bool buildMinecraftClassPath(std::string& classPath, char* message, std::size_t 
 int32_t loadModule(const std::string& path) {
     for (const auto& module : loadedModules)
         if (module.path == path) return module.handle;
+    struct stat st {};
+    const bool exists = stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+    unsigned char magic[4] {};
+    FILE* probe = std::fopen(path.c_str(), "rb");
+    const std::size_t magicBytes = probe ? std::fread(magic, 1, sizeof(magic), probe) : 0;
+    if (probe) std::fclose(probe);
+    logLine("LOAD_REQUEST path=%s exists=%d size=%lld magic=%02x%02x%02x%02x",
+            path.c_str(), exists ? 1 : 0,
+            exists ? static_cast<long long>(st.st_size) : -1LL,
+            magic[0], magic[1], magic[2], magic[3]);
+    int startResult = 0;
     const int32_t handle = static_cast<int32_t>(
-        sceKernelLoadStartModule(path.c_str(), 0, nullptr, 0, nullptr, nullptr));
+        sceKernelLoadStartModule(path.c_str(), 0, nullptr, 0, nullptr, &startResult));
+    lastModuleStartResult = startResult;
+    logLine("LOAD_RESULT path=%s handle=0x%08x start_result=%d",
+            path.c_str(), static_cast<unsigned int>(handle), startResult);
     if (handle < 0) return handle;
     loadedModules.push_back({path, handle});
     return handle;
@@ -110,12 +142,18 @@ bool configureAndInitialize(int32_t module, const char* label, char* message, st
         std::snprintf(message, size, "JNI: missing Orbis runtime exports in %s", label);
         return false;
     }
-    if (configure(JAVA_HOME, GAME_HOME, TEMP_HOME) != 0) {
-        std::snprintf(message, size, "JNI: runtime configuration failed in %s", label);
+    logLine("RUNTIME_CONFIGURE_BEGIN module=%s", label);
+    const int configureResult = configure(JAVA_HOME, GAME_HOME, TEMP_HOME);
+    logLine("RUNTIME_CONFIGURE_RESULT module=%s result=%d", label, configureResult);
+    if (configureResult != 0) {
+        std::snprintf(message, size, "JNI: runtime configuration failed in %s (%d)", label, configureResult);
         return false;
     }
-    if (initialize() < 0) {
-        std::snprintf(message, size, "JNI: native initializers failed in %s", label);
+    logLine("RUNTIME_INITIALIZERS_BEGIN module=%s", label);
+    const int initializeResult = initialize();
+    logLine("RUNTIME_INITIALIZERS_RESULT module=%s result=%d", label, initializeResult);
+    if (initializeResult < 0) {
+        std::snprintf(message, size, "JNI: native initializers failed in %s (%d)", label, initializeResult);
         return false;
     }
     return true;
@@ -308,10 +346,23 @@ bool loadJdkVm(char* message, std::size_t size, int32_t& jvmHandle) {
         report(message, size, "JNI: libjvm.prx is missing");
         return false;
     }
+    logLine("JVM_START java_home=%s jvm_path=%s", JAVA_HOME, jvmPath.c_str());
     jvmHandle = loadModule(jvmPath);
     if (jvmHandle < 0) {
-        std::snprintf(message, size, "JNI: cannot load libjvm.prx (0x%x)", unsigned(jvmHandle));
+        std::snprintf(message, size,
+                      "JNI: libjvm load failed handle=0x%x start=%d",
+                      unsigned(jvmHandle), lastModuleStartResult);
+        logLine("JVM_LOAD_FAILED handle=0x%08x start_result=%d",
+                static_cast<unsigned int>(jvmHandle), lastModuleStartResult);
         return false;
+    }
+    using SetDebugLog = int (*)(const char*);
+    const auto setDebugLog = resolve<SetDebugLog>(jvmHandle, "orbis_set_debug_log");
+    if (setDebugLog) {
+        const int debugResult = setDebugLog("/data/horizon/logs/orbis-jvm-native.log");
+        logLine("JVM_NATIVE_TRACE_CONFIG result=%d", debugResult);
+    } else {
+        logLine("JVM_NATIVE_TRACE_CONFIG export_missing=1");
     }
     // The JDK's wrapped dlopen loads libjava/libnet/etc. on demand and runs
     // each PRX's runtime configuration and initializers itself.
@@ -320,6 +371,9 @@ bool loadJdkVm(char* message, std::size_t size, int32_t& jvmHandle) {
 }
 
 bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
+    logLine("========== HORIZON 1.15 JVM TEST BEGIN ==========");
+    logLine("PREFLIGHT java_home=%d bootstrap=%d", directoryExists(JAVA_HOME) ? 1 : 0,
+            fileExists(BOOTSTRAP_JAR) ? 1 : 0);
     if (!directoryExists(JAVA_HOME) || !fileExists(BOOTSTRAP_JAR) ||
         !fileExists((std::string(JAVA_HOME) + "/lib/modules").c_str()) ||
         !fileExists((std::string(JAVA_HOME) + "/lib/orbis-modules.list").c_str())) {
@@ -332,7 +386,10 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
     }
 
     int32_t jvmHandle = -1;
-    if (!loadJdkVm(message, messageSize, jvmHandle)) return false;
+    if (!loadJdkVm(message, messageSize, jvmHandle)) {
+        logLine("JVM_TEST_ABORT message=%s", message ? message : "(null)");
+        return false;
+    }
 
 
     using CreateVm = jint (JNICALL *)(JavaVM**, void**, void*);
@@ -420,6 +477,7 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         std::snprintf(message, messageSize, "JNI: DestroyJavaVM returned %d", int(destroyResult));
         return false;
     }
-    report(message, messageSize, "JAVA 25 + JNI OK - SDL3/EGL PROBE PASSED; MINECRAFT CLIENT LAUNCH STILL PENDING");
+    logLine("JVM_TEST_RESULT success=1");
+    report(message, messageSize, "JAVA 25 + JNI OK - MINECRAFT CLIENT LAUNCH STILL PENDING");
     return true;
 }
