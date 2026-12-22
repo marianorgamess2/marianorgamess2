@@ -12,6 +12,7 @@
 namespace {
 constexpr int W = 1280;
 constexpr int H = 720;
+constexpr const char* JAVA_HOME = "/data/horizon/runtime25";
 enum class Screen { Home, Import, Settings };
 int selected = 0;
 Screen screen = Screen::Home;
@@ -24,6 +25,20 @@ char importPath[1024] = {};
 bool isDirectory(const std::string& path) {
     struct stat st {};
     return lstat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+bool isRegularFile(const std::string& path) {
+    struct stat st {};
+    return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+}
+
+// Preflight only: the Orbis JNI runner is not integrated in this build.
+bool java25RuntimePresent() {
+    const std::string home = JAVA_HOME;
+    return isDirectory(home) &&
+        isRegularFile(home + "/lib/server/libjvm.prx") &&
+        isRegularFile(home + "/lib/modules") &&
+        isRegularFile(home + "/lib/orbis-modules.list");
 }
 
 bool hasMinecraftLayout(const std::string& path) {
@@ -235,7 +250,11 @@ void change(int delta) {
 void confirm() {
     if (screen == Screen::Home) {
         if (selected == 0) {
-            std::snprintf(importStatus, sizeof(importStatus), "RUNTIME NOT AVAILABLE FOR ORBIS");
+            if (!java25RuntimePresent()) {
+                std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 MISSING - EXPECTED /DATA/HORIZON/RUNTIME25");
+            } else {
+                std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 FOUND - JNI RUNNER NOT YET INTEGRATED");
+            }
         } else if (selected == 1) {
             screen = Screen::Import;
             scanForMinecraft();
@@ -266,7 +285,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     if (screen == Screen::Home) {
         text(r,84,195,"WELCOME",3,{235,242,255,255});
         const char* labels[] = {"PLAY","IMPORT DATA","SETTINGS"};
-        const char* hints[] = {"MINECRAFT RUNTIME NOT CONNECTED","FIND OR COPY A MINECRAFT FOLDER","SCAN DATA AND USB DEVICES"};
+        const char* hints[] = {"CHECK JAVA 25 RUNTIME","FIND OR COPY A MINECRAFT FOLDER","SCAN DATA AND USB DEVICES"};
         for (int i=0;i<3;++i) {
             int y=270+i*112;
             bool active=i==selected;
@@ -280,7 +299,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,930,365,"RUST CORE",2,{235,242,255,255});
         text(r,930,395,"TESTED",2,{100,220,160,255});
         text(r,930,455,"PS4 UI",2,{235,242,255,255});
-        text(r,930,485,"EARLY BUILD",2,{255,197,95,255});
+        text(r,930,485,"1.10 DEV",2,{255,197,95,255});
         text(r,84,620,importStatus,1,{255,197,95,255});
         text(r,84,650,"UP DOWN  SELECT  BACK",2,{130,154,180,255});
     } else if (screen == Screen::Import) {
