@@ -73,7 +73,13 @@ bool searchDirectory(const std::string& path, int depth, int& visited) {
 constexpr const char* INSTALL_PATH = "/data/horizon/.minecraft";
 
 bool ensureDirectory(const std::string& path) {
+    if (path.empty()) return false;
     if (isDirectory(path)) return true;
+    const size_t slash = path.find_last_of('/');
+    if (slash != std::string::npos && slash > 0) {
+        const std::string parent = path.substr(0, slash);
+        if (!isDirectory(parent) && !ensureDirectory(parent)) return false;
+    }
     if (mkdir(path.c_str(), 0777) == 0) return true;
     return errno == EEXIST && isDirectory(path);
 }
@@ -132,18 +138,26 @@ bool importDetectedFolder() {
     }
     std::snprintf(importStatus, sizeof(importStatus), "COPYING MINECRAFT DATA...");
     int visited = 0;
+    if (!ensureDirectory("/data/horizon")) {
+        std::snprintf(importStatus, sizeof(importStatus), "CANNOT CREATE /DATA/HORIZON");
+        return false;
+    }
     if (!copyTreeSafe(importPath, INSTALL_PATH, 16, visited)) {
         std::snprintf(importStatus, sizeof(importStatus), "COPY FAILED - CHECK SPACE AND PERMISSIONS");
         return false;
     }
-    std::snprintf(importStatus, sizeof(importStatus), "IMPORT COMPLETE - PLAY RUNTIME PENDING");
+    if (!hasMinecraftLayout(INSTALL_PATH)) {
+        std::snprintf(importStatus, sizeof(importStatus), "COPY INVALID - REQUIRED FOLDERS MISSING");
+        return false;
+    }
+    std::snprintf(importStatus, sizeof(importStatus), "IMPORT OK - GAME RUNTIME NOT READY");
     return true;
 }
 
 void scanForMinecraft() {
     importScanned = true;
     importFound = false;
-    importPath[0] = '\\0';
+    importPath[0] = '\0';
     std::snprintf(importStatus, sizeof(importStatus), "SEARCHING DATA AND USB");
     const char* roots[] = {
         "/data/pkg", "/data", "/mnt/usb0", "/mnt/usb1",
@@ -209,7 +223,7 @@ void fill(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
 }
 
 void change(int delta) {
-    const int count = screen == Screen::Home ? 3 : 1;
+    const int count = screen == Screen::Home ? 3 : (screen == Screen::Settings ? 2 : 1);
     selected = std::max(0, std::min(count - 1, selected + delta));
 }
 void confirm() {
@@ -219,9 +233,19 @@ void confirm() {
         } else if (selected == 1) {
             screen = Screen::Import;
             scanForMinecraft();
-        } else if (selected == 2) screen = Screen::Settings;
+        } else if (selected == 2) {
+            screen = Screen::Settings;
+            selected = 0;
+        }
     } else if (screen == Screen::Import) {
         importDetectedFolder();
+    } else if (screen == Screen::Settings) {
+        if (selected == 0) {
+            scanForMinecraft();
+            screen = Screen::Import;
+        } else {
+            back();
+        }
     }
 }
 void back() { screen = Screen::Home; selected = 0; }
@@ -251,24 +275,29 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,930,395,"TESTED",2,{100,220,160,255});
         text(r,930,455,"PS4 UI",2,{235,242,255,255});
         text(r,930,485,"EARLY BUILD",2,{255,197,95,255});
+        text(r,84,620,importStatus,1,{255,197,95,255});
         text(r,84,650,"UP DOWN  SELECT  BACK",2,{130,154,180,255});
     } else if (screen == Screen::Import) {
         text(r,84,205,"IMPORT MINECRAFT DATA",3,{235,242,255,255});
         fill(r,80,280,1120,250,{20,28,42,255});
-        text(r,120,325,"USB ZIP IMPORT",3,{74,190,255,255});
+        text(r,120,325,"FOLDER IMPORT",3,{74,190,255,255});
         text(r,120,390,"PRESS CROSS TO COPY THE DETECTED FOLDER",2,{235,242,255,255});
         text(r,120,445,"REQUIRED: ASSETS  LIBRARIES  VERSIONS",2,{150,174,198,255});
         text(r,120,485,importStatus,2,importFound?SDL_Color{100,220,160,255}:SDL_Color{255,197,95,255});
-        if (importFound) text(r,120,525,"SOURCE FOUND - DESTINATION /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
-        text(r,84,590,importStatus,1,{255,197,95,255});
+        if (importFound) text(r,120,525,"SOURCE FOUND - /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
         text(r,84,650,"CROSS COPY FOLDER  CIRCLE BACK",2,{130,154,180,255});
     } else {
         text(r,84,205,"SETTINGS",3,{235,242,255,255});
         fill(r,80,280,1120,250,{20,28,42,255});
-        text(r,120,335,"MINECRAFT FOLDER",2,{74,190,255,255});
-        text(r,120,385,"SAVED PATH SUPPORT IS IN THE RUST CORE",2,{235,242,255,255});
-        text(r,120,445,"PS4 FILE PICKER INTEGRATION IS NEXT",2,{150,174,198,255});
-        text(r,84,650,"CIRCLE OR ESC  BACK",2,{130,154,180,255});
+        const char* options[] = {"SEARCH DATA AND USB", "BACK TO HOME"};
+        for (int i=0;i<2;++i) {
+            int y=335+i*82;
+            bool active=i==selected;
+            fill(r,110,y-12,850,62,active?SDL_Color{30,83,119,255}:SDL_Color{24,31,46,255});
+            text(r,140,y,options[i],2,{235,242,255,255});
+        }
+        text(r,120,520,"INSTALL TARGET: /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
+        text(r,84,650,"UP DOWN SELECT  CIRCLE BACK",2,{130,154,180,255});
     }
     SDL_RenderPresent(r);
     SDL_UpdateWindowSurface(window);
@@ -322,6 +351,10 @@ int main(int, char**) {
                     default: break;
                 }
             }
+            if (e.type == SDL_JOYHATMOTION) {
+                if (e.jhat.value & SDL_HAT_UP) change(-1);
+                else if (e.jhat.value & SDL_HAT_DOWN) change(1);
+            }
             if (e.type == SDL_JOYBUTTONDOWN) {
                 switch (e.jbutton.button) {
                     case 0: confirm(); break;
@@ -332,13 +365,20 @@ int main(int, char**) {
                     default: break;
                 }
             }
-            if (e.type == SDL_MOUSEMOTION && screen == Screen::Home) {
+            if (e.type == SDL_MOUSEMOTION) {
                 int y=e.motion.y;
-                if (y>=270 && y<578) selected=std::max(0,std::min(2,(y-270)/112));
+                if (screen == Screen::Home && y>=270 && y<578)
+                    selected=std::max(0,std::min(2,(y-270)/112));
+                else if (screen == Screen::Settings && y>=323 && y<487)
+                    selected=std::max(0,std::min(1,(y-323)/82));
             }
-            if (e.type == SDL_MOUSEBUTTONDOWN && screen == Screen::Home) {
+            if (e.type == SDL_MOUSEBUTTONDOWN) {
                 int y=e.button.y;
-                if (y>=270 && y<578) { selected=std::max(0,std::min(2,(y-270)/112)); confirm(); }
+                if (screen == Screen::Home && y>=270 && y<578) {
+                    selected=std::max(0,std::min(2,(y-270)/112)); confirm();
+                } else if (screen == Screen::Settings && y>=323 && y<487) {
+                    selected=std::max(0,std::min(1,(y-323)/82)); confirm();
+                } else if (screen != Screen::Home && y>620) back();
             }
         }
         render(renderer, window);
