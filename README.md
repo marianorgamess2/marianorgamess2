@@ -16,8 +16,8 @@ Launcher homebrew para PS4 con GoldHEN. El desarrollo y las compilaciones se rea
 - [ ] Enlace del core Rust dentro del ejecutable Orbis.
 - [ ] Importación ZIP funcional desde el menú PS4.
 - [ ] Guardado de configuración de la ruta desde el frontend PS4.
-- [ ] Runtime Java 25 compatible con Orbis.
-- [ ] Backend SDL3/gráficos/audio compatible con Minecraft 26.3.
+- [ ] Runner JNI Orbis integrado y probado con Java 25.
+- [ ] Backend SDL3/LWJGL/Mesa/OpenGL/audio compatible con Minecraft 26.3.
 - [ ] Lanzamiento real de Minecraft 26.3 y prueba en PS4 real.
 
 ## Qué hace actualmente
@@ -34,9 +34,9 @@ El core Rust tiene un importador ZIP seguro para el host, con límites de entrad
 
 ## Lo que todavía no funciona
 
-**PLAY todavía no inicia Minecraft.** En 1.10, PLAY comprueba los archivos `lib/server/libjvm.prx`, `lib/modules` y `lib/orbis-modules.list` en `/data/horizon/runtime25` y muestra un diagnóstico. El cargador JNI todavía no está integrado. El objetivo de desarrollo es Minecraft Java Edition **26.3**, que requiere Java 25 y cambió su backend de ventana/entrada de GLFW a SDL3. Por eso no alcanza con reutilizar el perfil GLFW/LWJGL preparado para versiones antiguas.
+**PLAY todavía no inicia Minecraft.** En 1.10, PLAY comprueba la carpeta de versión `versions/26.3/26.3.json`, los recursos del juego y los archivos `lib/server/libjvm.prx`, `lib/modules` y `lib/orbis-modules.list` en `/data/horizon/runtime25`; muestra qué falta, pero todavía no crea la JVM. El cargador JNI todavía no está integrado. El objetivo de desarrollo es Minecraft Java Edition **26.3**, que requiere Java 25 y cambió su backend de ventana/entrada de GLFW a SDL3. Por eso no alcanza con reutilizar el perfil GLFW/LWJGL preparado para versiones antiguas.
 
-El candidato de JVM es OpenJDK 25 para Orbis de CyreneLauncher; falta auditarlo, integrarlo y probarlo en consola. También falta validar SDL3, gráficos, audio, entrada, memoria y red. Consulta [docs/RUNTIME.md](docs/RUNTIME.md) para las etapas y el hash fijado.
+El candidato de JVM es OpenJDK 25 para Orbis de CyreneLauncher; falta auditarlo, integrarlo y probarlo en consola. También falta validar SDL3, gráficos, audio, entrada, memoria y red. Consulta [docs/RUNTIME.md](docs/RUNTIME.md) y [docs/MC-26.3-PORTING.md](docs/MC-26.3-PORTING.md) para las etapas y los bloqueos técnicos.
 
 ## Compilar
 
