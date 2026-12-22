@@ -547,8 +547,8 @@ int main(int, char**) {
     // Use the native Orbis pad API for DS4 touch data: this SDL2 port does not
     // define SDL_CONTROLLERTOUCHPAD events.
     int userId = -1;
-    if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE) >= 0 &&
-        sceSysmoduleLoadModule(ORBIS_SYSMODULE_INTERNAL_PAD) >= 0 &&
+    if (sceSysmoduleLoadModule(static_cast<OrbisSysModule>(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE)) >= 0 &&
+        sceSysmoduleLoadModule(static_cast<OrbisSysModule>(ORBIS_SYSMODULE_INTERNAL_PAD)) >= 0 &&
         (nativeUserServiceReady = (sceUserServiceInitialize(nullptr) >= 0)) &&
         sceUserServiceGetInitialUser(&userId) >= 0 &&
         scePadInit() >= 0 && userId >= 0) {
