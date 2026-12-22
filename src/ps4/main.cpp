@@ -71,7 +71,7 @@ void confirm() {
 }
 void back() { screen = Screen::Home; selected = 0; }
 
-void render(SDL_Renderer* r) {
+void render(SDL_Renderer* r, SDL_Window* window) {
     fill(r,0,0,W,H,{12,16,27,255});
     fill(r,0,0,W,8,{74,190,255,255});
     text(r,64,48,"HORIZON",5,{240,246,255,255});
@@ -112,7 +112,7 @@ void render(SDL_Renderer* r) {
         text(r,120,445,"PS4 FILE PICKER INTEGRATION IS NEXT",2,{150,174,198,255});
         text(r,84,650,"CIRCLE OR ESC  BACK",2,{130,154,180,255});
     }
-    SDL_RenderPresent(r);\n    SDL_UpdateWindowSurface(SDL_GetWindowFromID(1));
+    SDL_RenderPresent(r);\n    SDL_UpdateWindowSurface(window);
 }
 }
 
@@ -169,7 +169,7 @@ int main(int, char**) {
                 if (y>=270 && y<578) { selected=std::max(0,std::min(2,(y-270)/112)); confirm(); }
             }
         }
-        render(renderer);
+        render(renderer, window);
         SDL_Delay(16);
     }
     if (stick) SDL_JoystickClose(stick);
