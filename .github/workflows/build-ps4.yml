@@ -1,4 +1,4 @@
-name: Build Horizon Launcher 1.01 PS4 validation
+name: Build Horizon Launcher 1.02 PS4 validation
 
 on:
   workflow_dispatch:
@@ -62,6 +62,9 @@ jobs:
           PY
           file "$GITHUB_WORKSPACE/build-ps4/eboot.bin"
 
+      - name: Generate required PS4 application icon
+        run: python3 "$GITHUB_WORKSPACE/scripts/make_icon.py"
+
       - name: Prepare OpenSSL 1.1 for legacy PKG tool
         shell: bash
         run: |
@@ -76,7 +79,7 @@ jobs:
           test -s "$LIBDIR/libcrypto.so.1.1"
           echo "PS4_PKGTOOL_OPENSSL_LIB=$LIBDIR" >> "$GITHUB_ENV"
 
-      - name: Build Horizon 1.01 PKG
+      - name: Build Horizon 1.02 PKG
         shell: bash
         run: |
           set -euo pipefail
@@ -90,9 +93,10 @@ jobs:
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
-            --title "Horizon Launcher 1.01" \
-            --version 01.01 \
-            --content-label HORIZON101TEST \
+            --title "Horizon Launcher 1.02" \
+            --version 01.02 \
+            --content-label HORIZONLAUNCHER \
+            --icon "$GITHUB_WORKSPACE/out/icon0.png" \
             --sdk "$OO_PS4_TOOLCHAIN"
           PKG="$GITHUB_WORKSPACE/out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg"
           test -s "$PKG"
@@ -101,10 +105,10 @@ jobs:
           echo "PKG structure checks passed"
           ls -lh "$PKG"
 
-      - name: Upload Horizon 1.01 validation PKG
+      - name: Upload Horizon 1.02 graphical PKG
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-launcher-1.01-ps4
+          name: horizon-launcher-1.02-ps4
           path: out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg
           if-no-files-found: error
           retention-days: 14
