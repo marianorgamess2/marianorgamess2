@@ -1,0 +1,12 @@
+[package]
+name = "horizon-core"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "Safe Minecraft .minecraft archive importer for Horizon Launcher"
+
+[dependencies]
+zip = { version = "2.2.2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3.14"
