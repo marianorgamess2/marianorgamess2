@@ -37,6 +37,10 @@ bool importScanned = false;
 bool importFound = false;
 char importStatus[256] = "PRESS IMPORT TO SEARCH";
 char importPath[1024] = {};
+constexpr int MAX_LOCAL_PROFILES = 4;
+char localProfiles[MAX_LOCAL_PROFILES][32] = {"Player"};
+int localProfileCount = 1;
+int activeLocalProfile = 0;
 
 bool isDirectory(const std::string& path) {
     struct stat st {};
@@ -194,6 +198,52 @@ bool installBundledJava25() {
     return true;
 }
 
+void saveLocalProfiles() {
+    if (!ensureDirectory("/data/horizon")) return;
+    FILE* file = std::fopen("/data/horizon/profiles.txt", "w");
+    if (!file) return;
+    for (int i = 0; i < localProfileCount; ++i)
+        std::fprintf(file, "%s\\n", localProfiles[i]);
+    std::fclose(file);
+}
+
+void loadLocalProfiles() {
+    FILE* file = std::fopen("/data/horizon/profiles.txt", "r");
+    if (!file) return;
+    localProfileCount = 0;
+    char line[64];
+    while (localProfileCount < MAX_LOCAL_PROFILES && std::fgets(line, sizeof(line), file)) {
+        size_t n = std::strlen(line);
+        while (n && (line[n-1] == '\\n' || line[n-1] == '\\r')) line[--n] = 0;
+        if (!n) continue;
+        bool valid = true;
+        for (size_t i = 0; i < n; ++i)
+            if (!((line[i] >= 'a' && line[i] <= 'z') || (line[i] >= 'A' && line[i] <= 'Z') ||
+                  (line[i] >= '0' && line[i] <= '9') || line[i] == ' ' || line[i] == '_' || line[i] == '-'))
+                valid = false;
+        if (!valid || n >= sizeof(localProfiles[0])) continue;
+        std::snprintf(localProfiles[localProfileCount++], sizeof(localProfiles[0]), "%s", line);
+    }
+    std::fclose(file);
+    if (localProfileCount == 0) {
+        localProfileCount = 1;
+        std::snprintf(localProfiles[0], sizeof(localProfiles[0]), "Player");
+    }
+    activeLocalProfile = 0;
+}
+
+void addLocalProfile() {
+    if (localProfileCount >= MAX_LOCAL_PROFILES) {
+        std::snprintf(importStatus, sizeof(importStatus), "PROFILE LIMIT REACHED - MAX 4 LOCAL PROFILES");
+        return;
+    }
+    const int number = localProfileCount + 1;
+    std::snprintf(localProfiles[localProfileCount], sizeof(localProfiles[0]), "Player %d", number);
+    activeLocalProfile = localProfileCount++;
+    saveLocalProfiles();
+    std::snprintf(importStatus, sizeof(importStatus), "LOCAL PROFILE ADDED - EDITABLE NAME COMING LATER");
+}
+
 bool importDetectedFolder() {
     if (!importFound || importPath[0] == '\0') {
         std::snprintf(importStatus, sizeof(importStatus), "SCAN FOR A MINECRAFT FOLDER FIRST");
@@ -310,7 +360,7 @@ void confirm() {
             else if(installBundledJava25() && ensureDirectory("/data/horizon/tmp"))
                 runJava25JniSmokeTest(importStatus,sizeof(importStatus));
         } else if(selected==1) { setScreen(Screen::Import); scanForMinecraft(); }
-        else std::snprintf(importStatus,sizeof(importStatus),"PROFILE MANAGER NOT READY - NO FAKE SIGN-IN ENABLED");
+        else addLocalProfile();
     } else if(screen==Screen::Import) importDetectedFolder();
     else if(screen==Screen::Settings) {
         if(selected==0){setScreen(Screen::Import);scanForMinecraft();} else back();
@@ -331,8 +381,14 @@ void activateAt(int x,int y) {
         if(tab>=0&&tab<5)setScreen(sections[tab]);
         return;
     }
-    if(x<270&&y>=430&&y<515){
-        std::snprintf(importStatus,sizeof(importStatus),"PROFILE SETUP IS NOT CONNECTED - NO FAKE LOGIN");
+    if(x<270&&y>=185&&y<185+localProfileCount*55){
+        const int index=(y-185)/55;
+        if(index>=0&&index<localProfileCount){activeLocalProfile=index;std::snprintf(importStatus,sizeof(importStatus),"ACTIVE LOCAL PROFILE CHANGED");}
+        return;
+    }
+    if(x<270&&y>=355&&y<390){addLocalProfile();return;}
+    if(x<270&&y>=470&&y<510){
+        std::snprintf(importStatus,sizeof(importStatus),"MICROSOFT SIGN-IN NOT IMPLEMENTED");
         return;
     }
     if(screen==Screen::Home&&x>=290&&x<890&&y>=420&&y<558){selected=std::max(0,std::min(2,(y-420)/46));confirm();}
@@ -383,14 +439,18 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     // Persistent profile and instance sidebar.
     fill(r,28,132,235,550,{19,17,36,255});
     text(r,48,155,"PROFILES",2,{183,155,226,255});
-    fill(r,46,190,198,88,{48,32,76,255});fill(r,46,190,4,88,{173,113,255,255});
-    text(r,62,211,"LOCAL PLAYER",2,{246,240,255,255});text(r,62,245,"OFFLINE PROFILE",1,{169,149,196,255});
-    text(r,48,306,"INSTANCE",2,{183,155,226,255});
-    fill(r,46,337,198,74,{29,26,49,255});text(r,62,356,"MINECRAFT",2,{236,230,248,255});
-    text(r,62,383,"JAVA 26.3",1,{164,145,195,255});
-    fill(r,46,432,198,2,{55,43,78,255});text(r,48,455,"ADD PROFILE",1,{175,144,229,255});
-    text(r,48,488,"MICROSOFT LOGIN",1,{117,108,139,255});
-    text(r,48,535,"STORAGE",1,{183,155,226,255});text(r,48,560,"/DATA/HORIZON",1,{135,126,157,255});
+    for(int i=0;i<localProfileCount;++i){
+        const int py=185+i*55;const bool active=i==activeLocalProfile;
+        fill(r,46,py,198,45,active?SDL_Color{48,32,76,255}:SDL_Color{29,26,49,255});
+        if(active)fill(r,46,py,4,45,{173,113,255,255});
+        text(r,60,py+17,localProfiles[i],1,{246,240,255,255});
+    }
+    text(r,48,355,"+ ADD PROFILE",1,{175,144,229,255});
+    text(r,48,385,"MICROSOFT LOGIN",1,{117,108,139,255});
+    text(r,48,430,"INSTANCE",2,{183,155,226,255});
+    fill(r,46,460,198,62,{29,26,49,255});text(r,60,477,"MINECRAFT",2,{236,230,248,255});
+    text(r,60,502,"JAVA 26.3",1,{164,145,195,255});
+    text(r,48,560,"STORAGE",1,{183,155,226,255});text(r,48,585,"/DATA/HORIZON",1,{135,126,157,255});
     text(r,48,620,"HORIZON 1.16",1,{161,130,218,255});
     const int X=292;
     if(screen==Screen::Home){
@@ -504,6 +564,7 @@ int main(int, char**) {
     }
     SDL_GameController* controller = SDL_NumJoysticks() > 0 && SDL_IsGameController(0) ? SDL_GameControllerOpen(0) : nullptr;
     SDL_Joystick* stick = (!controller && SDL_NumJoysticks() > 0) ? SDL_JoystickOpen(0) : nullptr;
+    loadLocalProfiles();
     introStarted = SDL_GetTicks();
     while (running) {
         SDL_Event e;
