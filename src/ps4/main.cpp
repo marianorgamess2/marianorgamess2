@@ -22,6 +22,8 @@ bool running = true;
 bool introActive = true;
 Uint32 introStarted = 0;
 float cursorX = W * 0.5f, cursorY = H * 0.5f;
+float cursorTargetX = W * 0.5f, cursorTargetY = H * 0.5f;
+float selectionY = 270.0f;
 bool cursorVisible = true;
 float selectionPulse = 0.0f;
 bool importScanned = false;
@@ -344,6 +346,12 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     const Uint32 now = SDL_GetTicks();
     const float dt = 1.0f / 60.0f;
     selectionPulse = std::max(0.0f, selectionPulse - dt * 2.8f);
+    const float targetSelectionY = screen == Screen::Home ? 270.0f + selected * 112.0f :
+                                   (screen == Screen::Settings ? 323.0f + selected * 82.0f : 390.0f);
+    selectionY += (targetSelectionY - selectionY) * 0.22f;
+    cursorX += (cursorTargetX - cursorX) * 0.34f;
+    cursorY += (cursorTargetY - cursorY) * 0.34f;
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     fill(r,0,0,W,H,{10,9,24,255});
     // Lightweight ambient accent: static panels and thin lines only, no blur/shaders.
     fill(r,0,0,W,5,{137,86,255,255});
@@ -373,10 +381,11 @@ void render(SDL_Renderer* r, SDL_Window* window) {
             int y=270+i*112;
             bool active=i==selected;
             fill(r,80 - (active ? static_cast<int>(selectionPulse * 5.0f) : 0),y,760,84,active?SDL_Color{55,37,91,255}:SDL_Color{22,20,39,255});
-            fill(r,80,y,active?7:3,84,active?SDL_Color{164,112,255,255}:SDL_Color{65,54,91,255});
+            fill(r,80,y,3,84,SDL_Color{65,54,91,255});
             text(r,112,y+17,labels[i],3,{245,248,255,255});
             text(r,420,y+28,hints[i],1,{150,174,198,255});
         }
+        fill(r,80,static_cast<int>(selectionY),7,84,{164,112,255,255});
         fill(r,900,270,300,308,{20,28,42,255});
         text(r,930,300,"PROJECT STATUS",2,{74,190,255,255});
         text(r,930,365,"RUST CORE",2,{235,242,255,255});
@@ -468,13 +477,13 @@ int main(int, char**) {
                 }
             }
             if (e.type == SDL_CONTROLLERTOUCHPADMOTION) {
-                cursorX = std::max(0.0f, std::min(float(W - 1), e.ctouchpad.x * W));
-                cursorY = std::max(0.0f, std::min(float(H - 1), e.ctouchpad.y * H));
+                cursorTargetX = std::max(0.0f, std::min(float(W - 1), e.ctouchpad.x * W));
+                cursorTargetY = std::max(0.0f, std::min(float(H - 1), e.ctouchpad.y * H));
                 cursorVisible = true;
             }
             if (e.type == SDL_CONTROLLERTOUCHPADDOWN) {
-                cursorX = e.ctouchpad.x * W;
-                cursorY = e.ctouchpad.y * H;
+                cursorTargetX = e.ctouchpad.x * W;
+                cursorTargetY = e.ctouchpad.y * H;
                 cursorVisible = true;
                 activateAt(static_cast<int>(cursorX), static_cast<int>(cursorY));
             }
@@ -493,8 +502,8 @@ int main(int, char**) {
                 }
             }
             if (e.type == SDL_MOUSEMOTION) {
-                cursorX = static_cast<float>(e.motion.x);
-                cursorY = static_cast<float>(e.motion.y);
+                cursorTargetX = static_cast<float>(e.motion.x);
+                cursorTargetY = static_cast<float>(e.motion.y);
                 cursorVisible = true;
                 int y=e.motion.y;
                 if (screen == Screen::Home && y>=270 && y<578)
@@ -503,8 +512,8 @@ int main(int, char**) {
                     selected=std::max(0,std::min(1,(y-323)/82));
             }
             if (e.type == SDL_MOUSEBUTTONDOWN) {
-                cursorX = static_cast<float>(e.button.x);
-                cursorY = static_cast<float>(e.button.y);
+                cursorTargetX = static_cast<float>(e.button.x);
+                cursorTargetY = static_cast<float>(e.button.y);
                 cursorVisible = true;
                 int y=e.button.y;
                 if (screen == Screen::Home && y>=270 && y<578) {
