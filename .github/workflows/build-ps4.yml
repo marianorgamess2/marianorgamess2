@@ -1,4 +1,4 @@
-name: Build Horizon PS4 boot test
+name: Build Horizon Launcher 1.01 PS4 validation
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Cross-compile and package Horizon boot test
+    name: Cross-compile, inspect and package Horizon 1.01
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -24,7 +24,7 @@ jobs:
       - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm-18 cmake ninja-build python3 curl dpkg-dev
+          sudo apt-get install -y clang lld llvm-18 cmake ninja-build python3 curl dpkg-dev file
 
       - name: Download and verify Orbis SDK bundle
         run: |
@@ -33,8 +33,9 @@ jobs:
             -o orbis-sdk-v1.tar.gz
           echo "f4f079a4df334b46a76996f895283904283d6a006f97102aafaa53d4ecfc9622  orbis-sdk-v1.tar.gz" | sha256sum -c -
           tar -xzf orbis-sdk-v1.tar.gz
+          test -d orbis-sdk-v1
 
-      - name: Cross-compile Horizon boot test
+      - name: Cross-compile Horizon 1.01
         shell: bash
         run: |
           set -euo pipefail
@@ -51,6 +52,15 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$PWD/toolchain/orbis-sdk.cmake"
           cmake --build "$GITHUB_WORKSPACE/build-ps4" --parallel 2
           test -s "$GITHUB_WORKSPACE/build-ps4/eboot.bin"
+          python3 - "$GITHUB_WORKSPACE/build-ps4/eboot.bin" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          data = p.read_bytes()
+          if len(data) < 4 or data[:4] != bytes.fromhex("4f153d1d"):
+              raise SystemExit("eboot.bin does not have the expected Orbis SELF magic")
+          print(f"SELF check passed: {len(data)} bytes")
+          PY
+          file "$GITHUB_WORKSPACE/build-ps4/eboot.bin"
 
       - name: Prepare OpenSSL 1.1 for legacy PKG tool
         shell: bash
@@ -66,7 +76,7 @@ jobs:
           test -s "$LIBDIR/libcrypto.so.1.1"
           echo "PS4_PKGTOOL_OPENSSL_LIB=$LIBDIR" >> "$GITHUB_ENV"
 
-      - name: Package Horizon boot test PKG
+      - name: Build Horizon 1.01 PKG
         shell: bash
         run: |
           set -euo pipefail
@@ -80,14 +90,21 @@ jobs:
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
-            --title "Horizon Boot Test" \
+            --title "Horizon Launcher 1.01" \
+            --version 01.01 \
+            --content-label HORIZON101TEST \
             --sdk "$OO_PS4_TOOLCHAIN"
-          test -s "$GITHUB_WORKSPACE/out/HZON00001.pkg"
+          PKG="$GITHUB_WORKSPACE/out/IV0000-HZON00001_00-HORIZON101TEST.pkg"
+          test -s "$PKG"
+          test -L "$GITHUB_WORKSPACE/out/HZON00001.pkg"
+          cmp -s "$PKG" "$GITHUB_WORKSPACE/out/HZON00001.pkg"
+          echo "PKG structure checks passed"
+          ls -lh "$PKG"
 
-      - name: Upload test package
+      - name: Upload Horizon 1.01 validation PKG
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-ps4-boot-test
-          path: out/*.pkg
+          name: horizon-launcher-1.01-ps4
+          path: out/IV0000-HZON00001_00-HORIZON101TEST.pkg
           if-no-files-found: error
           retention-days: 14
