@@ -1,0 +1,98 @@
+name: Audit Orbis Java 25 runtime
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "runtime/runtime.lock.json"
+      - ".github/workflows/runtime-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download pinned OpenJDK 25 for Orbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          p = json.load(open("runtime/runtime.lock.json", encoding="utf-8"))
+          r = p["runtime"]
+          assert p["target"]["minecraft_java"] == "26.3"
+          assert p["target"]["java_major"] == 25
+          assert r["asset"] == "jre25-orbis-x86_64.tar.xz"
+          print(r["url"])
+          PY
+          URL="$(python3 -c 'import json; print(json.load(open("runtime/runtime.lock.json"))["runtime"]["url"])')"
+          EXPECTED="$(python3 -c 'import json; print(json.load(open("runtime/runtime.lock.json"))["runtime"]["sha256"])')"
+          curl --fail --location --retry 3 "$URL" -o "$RUNNER_TEMP/orbis-jre25.tar.xz"
+          echo "$EXPECTED  $RUNNER_TEMP/orbis-jre25.tar.xz" | sha256sum --check
+
+      - name: Audit archive paths and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/orbis-jre25.tar.xz" "$RUNNER_TEMP/orbis-jre25-audit" <<'PY'
+          import pathlib, sys, tarfile
+          archive = pathlib.Path(sys.argv[1])
+          out = pathlib.Path(sys.argv[2])
+          out.mkdir(parents=True, exist_ok=True)
+          total = 0
+          names = set()
+          provenance = []
+          with tarfile.open(archive, "r:xz") as tf:
+              members = tf.getmembers()
+              if not members:
+                  raise SystemExit("Runtime archive is empty")
+              for m in members:
+                  p = pathlib.PurePosixPath(m.name)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {m.name}")
+                  if m.name in names:
+                      raise SystemExit(f"Duplicate archive path: {m.name}")
+                  names.add(m.name)
+                  if m.isfile():
+                      total += m.size
+                  if p.name == "build-provenance.json":
+                      provenance.append(m)
+                  if m.issym() or m.islnk():
+                      target = pathlib.PurePosixPath(m.linkname)
+                      resolved = p.parent.joinpath(target)
+                      stack = []
+                      for part in resolved.parts:
+                          if part == "..":
+                              if not stack:
+                                  raise SystemExit(f"Escaping link: {m.name} -> {m.linkname}")
+                              stack.pop()
+                          elif part not in ("", "."):
+                              stack.append(part)
+              if total > 1024 * 1024 * 1024:
+                  raise SystemExit(f"Unexpected expanded size: {total} bytes")
+              if len(provenance) != 1:
+                  raise SystemExit("Expected exactly one build-provenance.json")
+              member = provenance[0]
+              stream = tf.extractfile(member)
+              if stream is None:
+                  raise SystemExit("Cannot read build provenance")
+              data = stream.read(1024 * 1024 + 1)
+              if len(data) > 1024 * 1024:
+                  raise SystemExit("Build provenance is unexpectedly large")
+              (out / "build-provenance.json").write_bytes(data)
+          print(f"Archive audit passed: {len(names)} entries, {total} expanded file bytes")
+          PY
+          cp runtime/runtime.lock.json "$RUNNER_TEMP/orbis-jre25-audit/runtime.lock.json"
+
+      - name: Publish audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-orbis-java25-runtime-audit
+          path: ${{ runner.temp }}/orbis-jre25-audit/
+          if-no-files-found: error
+          retention-days: 14
