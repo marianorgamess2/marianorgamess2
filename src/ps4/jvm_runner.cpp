@@ -9,6 +9,9 @@
 #include <string>
 #include <vector>
 #include <sys/stat.h>
+#include <SDL2/SDL.h>
+#include <array>
+#include <deque>
 #include <dirent.h>
 
 namespace {
@@ -115,6 +118,185 @@ bool configureAndInitialize(int32_t module, const char* label, char* message, st
     return true;
 }
 
+constexpr int INPUT_WORDS = 17;
+constexpr int INPUT_TYPE = 0, INPUT_RAW_KEY = 1, INPUT_SCALAR = 2, INPUT_MODIFIERS = 3;
+constexpr int INPUT_X = 4, INPUT_Y = 5, INPUT_BUTTON = 6, INPUT_WHEEL = 16;
+constexpr int INPUT_KEY_DOWN = 3, INPUT_KEY_UP = 4, INPUT_TEXT = 5, INPUT_MOTION = 7;
+constexpr int INPUT_BUTTON_DOWN = 8, INPUT_BUTTON_UP = 9, INPUT_WHEEL_EVENT = 10;
+std::deque<std::array<jint, INPUT_WORDS>> inputQueue;
+bool inputKeys[256] {};
+bool joyKeys[256] {};
+
+jint inputModifiers() {
+    const SDL_Keymod mod = SDL_GetModState();
+    jint result = 0;
+    if (mod & KMOD_LCTRL) result |= 1;
+    if (mod & KMOD_LSHIFT) result |= 2;
+    if (mod & KMOD_LALT) result |= 4;
+    if (mod & KMOD_LGUI) result |= 8;
+    if (mod & KMOD_RCTRL) result |= 16;
+    if (mod & KMOD_RSHIFT) result |= 32;
+    if (mod & KMOD_RALT) result |= 64;
+    if (mod & KMOD_RGUI) result |= 128;
+    return result;
+}
+
+void queueInputEvent(int type, int raw = 0, int scalar = 0, int x = 0, int y = 0,
+                     int button = 0, int wheel = 0) {
+    std::array<jint, INPUT_WORDS> packet {};
+    packet[INPUT_TYPE] = type;
+    packet[INPUT_RAW_KEY] = raw;
+    packet[INPUT_SCALAR] = scalar;
+    packet[INPUT_MODIFIERS] = inputModifiers();
+    packet[INPUT_X] = x;
+    packet[INPUT_Y] = y;
+    packet[INPUT_BUTTON] = button;
+    packet[INPUT_WHEEL] = wheel;
+    inputQueue.push_back(packet);
+}
+
+void setJoystickKey(int raw, bool down) {
+    if (raw < 0 || raw >= 256 || joyKeys[raw] == down) return;
+    joyKeys[raw] = down;
+    queueInputEvent(down ? INPUT_KEY_DOWN : INPUT_KEY_UP, raw);
+}
+
+int firstUtf8Scalar(const char* text) {
+    const auto* p = reinterpret_cast<const unsigned char*>(text);
+    if (!p || !p[0]) return 0;
+    if (p[0] < 0x80) return p[0];
+    if ((p[0] & 0xe0) == 0xc0 && p[1]) return ((p[0] & 0x1f) << 6) | (p[1] & 0x3f);
+    if ((p[0] & 0xf0) == 0xe0 && p[1] && p[2])
+        return ((p[0] & 0x0f) << 12) | ((p[1] & 0x3f) << 6) | (p[2] & 0x3f);
+    if ((p[0] & 0xf8) == 0xf0 && p[1] && p[2] && p[3])
+        return ((p[0] & 7) << 18) | ((p[1] & 0x3f) << 12) | ((p[2] & 0x3f) << 6) | (p[3] & 0x3f);
+    return 0;
+}
+
+void processInputEvent(const SDL_Event& event) {
+    switch (event.type) {
+        case SDL_KEYDOWN:
+        case SDL_KEYUP: {
+            const int raw = static_cast<int>(event.key.keysym.scancode);
+            if (raw >= 0 && raw < 256) {
+                inputKeys[raw] = event.type == SDL_KEYDOWN;
+                queueInputEvent(event.type == SDL_KEYDOWN ? INPUT_KEY_DOWN : INPUT_KEY_UP, raw);
+            }
+            break;
+        }
+        case SDL_TEXTINPUT:
+            queueInputEvent(INPUT_TEXT, 0, firstUtf8Scalar(event.text.text));
+            break;
+        case SDL_MOUSEMOTION:
+            queueInputEvent(INPUT_MOTION, 0, 0, event.motion.x, event.motion.y);
+            break;
+        case SDL_MOUSEBUTTONDOWN:
+        case SDL_MOUSEBUTTONUP: {
+            int button = event.button.button == SDL_BUTTON_LEFT ? 0 :
+                         event.button.button == SDL_BUTTON_RIGHT ? 1 :
+                         event.button.button == SDL_BUTTON_MIDDLE ? 2 : 7;
+            queueInputEvent(event.type == SDL_MOUSEBUTTONDOWN ? INPUT_BUTTON_DOWN : INPUT_BUTTON_UP,
+                            0, 0, 0, 0, button);
+            break;
+        }
+        case SDL_MOUSEWHEEL:
+            queueInputEvent(INPUT_WHEEL_EVENT, 0, 0, 0, 0, 0, event.wheel.y);
+            break;
+        case SDL_JOYHATMOTION:
+            setJoystickKey(SDL_SCANCODE_W, (event.jhat.value & SDL_HAT_UP) != 0);
+            setJoystickKey(SDL_SCANCODE_S, (event.jhat.value & SDL_HAT_DOWN) != 0);
+            setJoystickKey(SDL_SCANCODE_A, (event.jhat.value & SDL_HAT_LEFT) != 0);
+            setJoystickKey(SDL_SCANCODE_D, (event.jhat.value & SDL_HAT_RIGHT) != 0);
+            break;
+        case SDL_JOYAXISMOTION:
+            if (event.jaxis.axis == 0) {
+                setJoystickKey(SDL_SCANCODE_A, event.jaxis.value < -16000);
+                setJoystickKey(SDL_SCANCODE_D, event.jaxis.value > 16000);
+            } else if (event.jaxis.axis == 1) {
+                setJoystickKey(SDL_SCANCODE_W, event.jaxis.value < -16000);
+                setJoystickKey(SDL_SCANCODE_S, event.jaxis.value > 16000);
+            }
+            break;
+        case SDL_JOYBUTTONDOWN:
+        case SDL_JOYBUTTONUP: {
+            const bool down = event.type == SDL_JOYBUTTONDOWN;
+            const int button = event.jbutton.button;
+            const int keys[] = {SDL_SCANCODE_SPACE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_Q,
+                                SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_LCTRL,
+                                SDL_SCANCODE_TAB, SDL_SCANCODE_RETURN, SDL_SCANCODE_F3,
+                                SDL_SCANCODE_ESCAPE};
+            if (button >= 0 && button < static_cast<int>(sizeof(keys) / sizeof(keys[0])))
+                setJoystickKey(keys[button], down);
+            break;
+        }
+        case SDL_WINDOWEVENT:
+            if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED ||
+                event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+                std::array<jint, INPUT_WORDS> packet {};
+                packet[INPUT_TYPE] = 2;
+                packet[INPUT_FOCUS] = event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED ? 1 : 0;
+                packet[INPUT_MODIFIERS] = inputModifiers();
+                inputQueue.push_back(packet);
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+jint JNICALL nativeInputStart(JNIEnv*, jclass) {
+    inputQueue.clear();
+    std::fill(std::begin(inputKeys), std::end(inputKeys), false);
+    std::fill(std::begin(joyKeys), std::end(joyKeys), false);
+    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_EventState(SDL_TEXTINPUT, SDL_ENABLE);
+    return 0;
+}
+void JNICALL nativeInputStop(JNIEnv*, jclass) {
+    inputQueue.clear();
+    std::fill(std::begin(joyKeys), std::end(joyKeys), false);
+}
+void JNICALL nativeInputSetPointer(JNIEnv*, jclass, jint x, jint y) {
+    SDL_WarpMouseInWindow(nullptr, x, y);
+}
+jint JNICALL nativeInputReadEvent(JNIEnv* env, jclass, jintArray output, jint timeoutMillis) {
+    if (!output || env->GetArrayLength(output) < INPUT_WORDS) return -2;
+    if (inputQueue.empty()) {
+        SDL_Event event {};
+        bool received = false;
+        if (timeoutMillis > 0) received = SDL_WaitEventTimeout(&event, timeoutMillis) == 1;
+        else received = SDL_PollEvent(&event) == 1;
+        if (received) processInputEvent(event);
+        while (inputQueue.empty() && SDL_PollEvent(&event) == 1) processInputEvent(event);
+    }
+    if (inputQueue.empty()) return 1;
+    const auto packet = inputQueue.front();
+    inputQueue.pop_front();
+    env->SetIntArrayRegion(output, 0, INPUT_WORDS, packet.data());
+    return env->ExceptionCheck() ? -3 : 0;
+}
+
+bool registerNativeInput(JNIEnv* env, char* message, std::size_t size) {
+    jclass inputClass = env->FindClass("runner/gpu/NativeInput");
+    if (!inputClass || env->ExceptionCheck()) {
+        env->ExceptionClear();
+        report(message, size, "JNI: runner/gpu/NativeInput class missing from bootstrap JAR");
+        return false;
+    }
+    JNINativeMethod methods[] = {
+        {const_cast<char*>("start"), const_cast<char*>("()I"), reinterpret_cast<void*>(nativeInputStart)},
+        {const_cast<char*>("stop"), const_cast<char*>("()V"), reinterpret_cast<void*>(nativeInputStop)},
+        {const_cast<char*>("setPointer"), const_cast<char*>("(II)V"), reinterpret_cast<void*>(nativeInputSetPointer)},
+        {const_cast<char*>("readEvent"), const_cast<char*>("([II)I"), reinterpret_cast<void*>(nativeInputReadEvent)}
+    };
+    if (env->RegisterNatives(inputClass, methods, 4) != JNI_OK) {
+        env->ExceptionClear();
+        report(message, size, "JNI: failed to register PS4 input bridge");
+        return false;
+    }
+    return true;
+}
+
 bool loadJdkVm(char* message, std::size_t size, int32_t& jvmHandle) {
     const std::string jvmPath = std::string(JAVA_HOME) + "/lib/server/libjvm.prx";
     if (!fileExists(jvmPath.c_str())) {
@@ -161,6 +343,10 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
         return false;
     }
     std::string classPath = std::string("-Djava.class.path=") + minecraftClassPath;
+    if (!registerNativeInput(env, message, messageSize)) {
+        vm->DestroyJavaVM();
+        return false;
+    }
     std::string javaHome = std::string("-Djava.home=") + JAVA_HOME;
     std::string userDir = std::string("-Duser.dir=") + GAME_HOME;
     std::string tempDir = std::string("-Djava.io.tmpdir=") + TEMP_HOME;
