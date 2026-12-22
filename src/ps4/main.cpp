@@ -148,7 +148,10 @@ bool copyTreeSafe(const std::string& source, const std::string& destination,
         if (S_ISDIR(st.st_mode)) {
             if (!copyTreeSafe(from, to, depth - 1, visited)) { ok = false; break; }
         } else if (S_ISREG(st.st_mode)) {
-            if (!copyFileSafe(from, to)) { ok = false; break; }
+            if (!copyFileSafe(from, to) || chmod(to.c_str(), st.st_mode & 0777) != 0) {
+                ok = false;
+                break;
+            }
         } else { ok = false; break; }
     }
     closedir(dir);
