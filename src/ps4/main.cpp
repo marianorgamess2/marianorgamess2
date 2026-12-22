@@ -19,6 +19,11 @@ enum class Screen { Home, Import, Settings };
 int selected = 0;
 Screen screen = Screen::Home;
 bool running = true;
+bool introActive = true;
+Uint32 introStarted = 0;
+float cursorX = W * 0.5f, cursorY = H * 0.5f;
+bool cursorVisible = true;
+float selectionPulse = 0.0f;
 bool importScanned = false;
 bool importFound = false;
 char importStatus[256] = "PRESS IMPORT TO SEARCH";
@@ -279,7 +284,9 @@ void back();
 
 void change(int delta) {
     const int count = screen == Screen::Home ? 3 : (screen == Screen::Settings ? 2 : 1);
-    selected = std::max(0, std::min(count - 1, selected + delta));
+    const int next = std::max(0, std::min(count - 1, selected + delta));
+    if (next != selected) selectionPulse = 1.0f;
+    selected = next;
 }
 void confirm() {
     if (screen == Screen::Home) {
@@ -311,14 +318,51 @@ void confirm() {
         }
     }
 }
-void back() { screen = Screen::Home; selected = 0; }
+void back() { screen = Screen::Home; selected = 0; selectionPulse = 1.0f; }
+
+void activateAt(int x, int y) {
+    if (screen == Screen::Home && x >= 80 && x < 840 && y >= 270 && y < 578) {
+        selected = std::max(0, std::min(2, (y - 270) / 112)); confirm();
+    } else if (screen == Screen::Settings && x >= 110 && x < 960 && y >= 323 && y < 487) {
+        selected = std::max(0, std::min(1, (y - 323) / 82)); confirm();
+    } else if (screen == Screen::Import && x >= 80 && x < 1200 && y >= 380 && y < 560) {
+        confirm();
+    }
+}
+
+void drawCursor(SDL_Renderer* r) {
+    if (!cursorVisible) return;
+    const int x = static_cast<int>(cursorX), y = static_cast<int>(cursorY);
+    SDL_SetRenderDrawColor(r, 245, 248, 255, 235);
+    SDL_Rect outer{x - 2, y - 13, 4, 26}; SDL_RenderFillRect(r, &outer);
+    SDL_Rect horizontal{x - 13, y - 2, 26, 4}; SDL_RenderFillRect(r, &horizontal);
+    SDL_SetRenderDrawColor(r, 160, 105, 255, 255);
+    SDL_Rect dot{x - 3, y - 3, 6, 6}; SDL_RenderFillRect(r, &dot);
+}
 
 void render(SDL_Renderer* r, SDL_Window* window) {
-    fill(r,0,0,W,H,{12,16,27,255});
-    fill(r,0,0,W,8,{74,190,255,255});
-    text(r,64,48,"HORIZON",5,{240,246,255,255});
-    text(r,68,96,"MINECRAFT LAUNCHER FOR PS4",2,{110,178,220,255});
-    fill(r,64,150,1152,2,{43,58,79,255});
+    const Uint32 now = SDL_GetTicks();
+    const float dt = 1.0f / 60.0f;
+    selectionPulse = std::max(0.0f, selectionPulse - dt * 2.8f);
+    fill(r,0,0,W,H,{10,9,24,255});
+    // Lightweight ambient accent: static panels and thin lines only, no blur/shaders.
+    fill(r,0,0,W,5,{137,86,255,255});
+    if (introActive) {
+        const Uint32 elapsed = now - introStarted;
+        const float in = std::min(1.0f, elapsed / 650.0f);
+        const float out = elapsed > 1850 ? std::max(0.0f, 1.0f - (elapsed - 1850) / 650.0f) : 1.0f;
+        const Uint8 alpha = static_cast<Uint8>(255.0f * in * out);
+        fill(r,0,0,W,H,{9,8,22,255});
+        text(r, W/2 - 150, H/2 - 35, "HORIZON", 8, {245,240,255,alpha});
+        text(r, W/2 - 110, H/2 + 48, "MINECRAFT FOR PS4", 2, {174,145,255,alpha});
+        SDL_RenderPresent(r);
+        SDL_UpdateWindowSurface(window);
+        return;
+    }
+    fill(r,0,0,W,5,{137,86,255,255});
+    text(r,64,48,"HORIZON",5,{245,240,255,255});
+    text(r,68,96,"MINECRAFT LAUNCHER FOR PS4",2,{174,145,255,255});
+    fill(r,64,150,1152,2,{55,43,82,255});
 
     if (screen == Screen::Home) {
         text(r,84,195,"WELCOME",3,{235,242,255,255});
@@ -327,8 +371,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         for (int i=0;i<3;++i) {
             int y=270+i*112;
             bool active=i==selected;
-            fill(r,80,y,760,84,active?SDL_Color{30,83,119,255}:SDL_Color{24,31,46,255});
-            fill(r,80,y,active?8:3,84,active?SDL_Color{74,190,255,255}:SDL_Color{53,70,92,255});
+            fill(r,80 - (active ? static_cast<int>(selectionPulse * 5.0f) : 0),y,760,84,active?SDL_Color{55,37,91,255}:SDL_Color{22,20,39,255});
+            fill(r,80,y,active?7:3,84,active?SDL_Color{164,112,255,255}:SDL_Color{65,54,91,255});
             text(r,112,y+17,labels[i],3,{245,248,255,255});
             text(r,420,y+28,hints[i],1,{150,174,198,255});
         }
@@ -337,7 +381,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,930,365,"RUST CORE",2,{235,242,255,255});
         text(r,930,395,"TESTED",2,{100,220,160,255});
         text(r,930,455,"PS4 UI",2,{235,242,255,255});
-        text(r,930,485,"1.15 DEV",2,{255,197,95,255});
+        text(r,930,485,"1.16 DEV",2,{190,151,255,255});
         text(r,84,620,importStatus,1,{255,197,95,255});
         text(r,84,650,"UP DOWN  SELECT  BACK",2,{130,154,180,255});
     } else if (screen == Screen::Import) {
@@ -362,6 +406,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,120,520,"INSTALL TARGET: /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
         text(r,84,650,"UP DOWN SELECT  CIRCLE BACK",2,{130,154,180,255});
     }
+    drawCursor(r);
     SDL_RenderPresent(r);
     SDL_UpdateWindowSurface(window);
 }
@@ -369,7 +414,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
 
 int main(int, char**) {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0) {
         std::printf("Horizon SDL init failed: %s\\n", SDL_GetError());
         return 1;
     }
@@ -400,11 +445,18 @@ int main(int, char**) {
         SDL_Quit();
         return 3;
     }
-    SDL_Joystick* stick = SDL_NumJoysticks() > 0 ? SDL_JoystickOpen(0) : nullptr;
+    SDL_GameController* controller = SDL_NumJoysticks() > 0 && SDL_IsGameController(0) ? SDL_GameControllerOpen(0) : nullptr;
+    SDL_Joystick* stick = (!controller && SDL_NumJoysticks() > 0) ? SDL_JoystickOpen(0) : nullptr;
+    introStarted = SDL_GetTicks();
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) running = false;
+            if (introActive && (e.type == SDL_KEYDOWN || e.type == SDL_MOUSEBUTTONDOWN ||
+                                e.type == SDL_JOYBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONDOWN)) {
+                introActive = false;
+                continue;
+            }
             if (e.type == SDL_KEYDOWN) {
                 switch (e.key.keysym.sym) {
                     case SDLK_UP: change(-1); break;
@@ -413,6 +465,17 @@ int main(int, char**) {
                     case SDLK_ESCAPE: back(); break;
                     default: break;
                 }
+            }
+            if (e.type == SDL_CONTROLLERTOUCHPADMOTION) {
+                cursorX = std::max(0.0f, std::min(float(W - 1), e.ctouchpad.x * W));
+                cursorY = std::max(0.0f, std::min(float(H - 1), e.ctouchpad.y * H));
+                cursorVisible = true;
+            }
+            if (e.type == SDL_CONTROLLERTOUCHPADDOWN) {
+                cursorX = e.ctouchpad.x * W;
+                cursorY = e.ctouchpad.y * H;
+                cursorVisible = true;
+                activateAt(static_cast<int>(cursorX), static_cast<int>(cursorY));
             }
             if (e.type == SDL_JOYHATMOTION) {
                 if (e.jhat.value & SDL_HAT_UP) change(-1);
@@ -429,6 +492,9 @@ int main(int, char**) {
                 }
             }
             if (e.type == SDL_MOUSEMOTION) {
+                cursorX = static_cast<float>(e.motion.x);
+                cursorY = static_cast<float>(e.motion.y);
+                cursorVisible = true;
                 int y=e.motion.y;
                 if (screen == Screen::Home && y>=270 && y<578)
                     selected=std::max(0,std::min(2,(y-270)/112));
@@ -436,6 +502,9 @@ int main(int, char**) {
                     selected=std::max(0,std::min(1,(y-323)/82));
             }
             if (e.type == SDL_MOUSEBUTTONDOWN) {
+                cursorX = static_cast<float>(e.button.x);
+                cursorY = static_cast<float>(e.button.y);
+                cursorVisible = true;
                 int y=e.button.y;
                 if (screen == Screen::Home && y>=270 && y<578) {
                     selected=std::max(0,std::min(2,(y-270)/112)); confirm();
@@ -449,6 +518,7 @@ int main(int, char**) {
         render(renderer, window);
         SDL_Delay(16);
     }
+    if (controller) SDL_GameControllerClose(controller);
     if (stick) SDL_JoystickClose(stick);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
