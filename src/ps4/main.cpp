@@ -386,8 +386,8 @@ void activateAt(int x,int y) {
         if(index>=0&&index<localProfileCount){activeLocalProfile=index;std::snprintf(importStatus,sizeof(importStatus),"ACTIVE LOCAL PROFILE CHANGED");}
         return;
     }
-    if(x<270&&y>=355&&y<390){addLocalProfile();return;}
-    if(x<270&&y>=470&&y<510){
+    if(x<270&&y>=405&&y<430){addLocalProfile();return;}
+    if(x<270&&y>=435&&y<460){
         std::snprintf(importStatus,sizeof(importStatus),"MICROSOFT SIGN-IN NOT IMPLEMENTED");
         return;
     }
@@ -445,12 +445,12 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         if(active)fill(r,46,py,4,45,{173,113,255,255});
         text(r,60,py+17,localProfiles[i],1,{246,240,255,255});
     }
-    text(r,48,355,"+ ADD PROFILE",1,{175,144,229,255});
-    text(r,48,385,"MICROSOFT LOGIN",1,{117,108,139,255});
-    text(r,48,430,"INSTANCE",2,{183,155,226,255});
-    fill(r,46,460,198,62,{29,26,49,255});text(r,60,477,"MINECRAFT",2,{236,230,248,255});
-    text(r,60,502,"JAVA 26.3",1,{164,145,195,255});
-    text(r,48,560,"STORAGE",1,{183,155,226,255});text(r,48,585,"/DATA/HORIZON",1,{135,126,157,255});
+    text(r,48,405,"+ ADD PROFILE",1,{175,144,229,255});
+    text(r,48,435,"MICROSOFT LOGIN",1,{117,108,139,255});
+    text(r,48,475,"INSTANCE",2,{183,155,226,255});
+    fill(r,46,505,198,62,{29,26,49,255});text(r,60,522,"MINECRAFT",2,{236,230,248,255});
+    text(r,60,547,"JAVA 26.3",1,{164,145,195,255});
+    text(r,48,590,"STORAGE",1,{183,155,226,255});text(r,48,615,"/DATA/HORIZON",1,{135,126,157,255});
     text(r,48,620,"HORIZON 1.16",1,{161,130,218,255});
     const int X=292;
     if(screen==Screen::Home){
