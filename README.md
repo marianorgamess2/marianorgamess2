@@ -16,24 +16,27 @@ Launcher homebrew para PS4 con GoldHEN. El desarrollo y las compilaciones se rea
 - [ ] Enlace del core Rust dentro del ejecutable Orbis.
 - [ ] Importación ZIP funcional desde el menú PS4.
 - [ ] Guardado de configuración de la ruta desde el frontend PS4.
-- [ ] Runtime Minecraft compatible con Orbis y lanzamiento real del juego.
-- [ ] Prueba de la versión 1.09 en PS4 real.
+- [ ] Runtime Java 25 compatible con Orbis.
+- [ ] Backend SDL3/gráficos/audio compatible con Minecraft 26.3.
+- [ ] Lanzamiento real de Minecraft 26.3 y prueba en PS4 real.
 
 ## Qué hace actualmente
 
-El menú **Import Data** busca carpetas llamadas `.minecraft` o `minecraftps4` que contengan `assets`, `libraries` y `versions`. Si encuentra una, Cross copia su contenido a:
+El menú **Import Data** busca carpetas llamadas `.minecraft` o `minecraftps4` que contengan `assets`, `libraries` y `versions`. Si encuentra una, copia su contenido a:
 
 ```
 /data/horizon/.minecraft
 ```
 
-La copia comprueba errores de lectura/escritura y vuelve a validar las carpetas obligatorias. Si falla, muestra un mensaje en pantalla. La copia no es todavía transaccional: ante un corte de energía o falta de espacio puede quedar una carpeta parcial, por lo que conviene conservar el original.
+La copia comprueba errores de lectura/escritura y vuelve a validar las carpetas obligatorias. La copia no es todavía transaccional: ante un corte de energía o falta de espacio puede quedar una carpeta parcial, por lo que conviene conservar el original.
 
 El core Rust tiene un importador ZIP seguro para el host, con límites de entradas/tamaño y protección contra rutas peligrosas. **Ese módulo todavía no está enlazado al binario Orbis**, por lo que el menú PS4 actual no extrae ZIP directamente.
 
 ## Lo que todavía no funciona
 
-**PLAY no inicia Minecraft.** El launcher no tiene todavía un runtime/cliente Minecraft que pueda ejecutarse en Orbis. El core del launcher está escrito en Rust, pero Minecraft Java Edition no se convierte automáticamente a Rust. La compatibilidad del runtime, gráficos, audio, entrada, memoria y red sigue siendo trabajo pendiente.
+**PLAY no inicia Minecraft.** El launcher todavía no tiene un runtime/cliente Minecraft funcional integrado en Orbis. El objetivo de desarrollo es Minecraft Java Edition **26.3**, que requiere Java 25 y cambió su backend de ventana/entrada de GLFW a SDL3. Por eso no alcanza con reutilizar el perfil GLFW/LWJGL preparado para versiones antiguas.
+
+El candidato de JVM es OpenJDK 25 para Orbis de CyreneLauncher; falta auditarlo, integrarlo y probarlo en consola. También falta validar SDL3, gráficos, audio, entrada, memoria y red. Consulta [docs/RUNTIME.md](docs/RUNTIME.md) para las etapas y el hash fijado.
 
 ## Compilar
 
