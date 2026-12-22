@@ -485,7 +485,7 @@ int main(int, char**) {
                 cursorTargetX = e.ctouchpad.x * W;
                 cursorTargetY = e.ctouchpad.y * H;
                 cursorVisible = true;
-                activateAt(static_cast<int>(cursorX), static_cast<int>(cursorY));
+                activateAt(static_cast<int>(cursorTargetX), static_cast<int>(cursorTargetY));
             }
             if (e.type == SDL_JOYHATMOTION) {
                 if (e.jhat.value & SDL_HAT_UP) change(-1);
