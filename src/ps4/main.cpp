@@ -473,8 +473,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
         text(r,922,324,minecraft263FilesPresent()?"GAME FILES FOUND":"GAME FILES MISSING",1,minecraft263FilesPresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
         text(r,922,359,java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED",1,java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
-        fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"SCREENSHOTS",1,{181,153,229,255});
-        text(r,922,481,"NO CAPTURES AVAILABLE",1,{233,226,247,255});text(r,922,510,"WORLD GALLERY PENDING",1,{162,146,189,255});
+        fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"CAPTURES / CHANGELOG",1,{181,153,229,255});
+        text(r,922,481,"NO CAPTURES AVAILABLE",1,{233,226,247,255});text(r,922,510,"1.16 REDESIGN IN PROGRESS",1,{162,146,189,255});
         text(r,X,600,importStatus,1,{255,197,120,255});text(r,X,645,"UP DOWN SELECT  L R CHANGE SECTION",1,{139,128,163,255});
     }else if(screen==Screen::Worlds||screen==Screen::Multiplayer||screen==Screen::Packs){
         const char* heading=screen==Screen::Worlds?"WORLDS":(screen==Screen::Multiplayer?"MULTIPLAYER":"MODS AND PACKS");
