@@ -1,4 +1,4 @@
-name: Build Horizon Launcher 1.05 PS4 (firmware compatibility)
+name: Build Horizon Launcher 1.06 PS4 (firmware compatibility)
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Cross-compile, inspect and package Horizon 1.05
+    name: Cross-compile, inspect and package Horizon 1.06
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -117,8 +117,8 @@ jobs:
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
-            --title "Horizon Launcher 1.05" \
-            --version 01.05 \
+            --title "Horizon Launcher 1.06" \
+            --version 01.06 \
             --content-label HORIZONLAUNCHER \
             --icon "$GITHUB_WORKSPACE/out/icon0.png" \
             --sdk "$OO_PS4_TOOLCHAIN" \
@@ -128,8 +128,6 @@ jobs:
           test -L "$GITHUB_WORKSPACE/out/HZON00001.pkg"
           cmp -s "$PKG" "$GITHUB_WORKSPACE/out/HZON00001.pkg"
           # Validate the actual mandatory application metadata and icon.
-          # This SDK bundle does not ship libc.prx/libSceFios2.prx, so do not
-          # fail or pretend those optional staging files are present.
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/param.sfo"
           test -s "$GITHUB_WORKSPACE/out/pkg-stage/sce_sys/icon0.png"
           echo "PKG metadata and icon checks passed"
@@ -138,7 +136,7 @@ jobs:
       - name: Upload Horizon 1.06 graphical PKG
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-launcher-1.05-ps4
+          name: horizon-launcher-1.06-ps4
           path: out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg
           if-no-files-found: error
           retention-days: 14
