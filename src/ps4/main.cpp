@@ -315,7 +315,12 @@ void activateAt(int x,int y) {
     if(y>=22&&y<100&&x>=288&&x<1050){
         const int tab=(x-288)/150;
         const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
-        if(tab>=0&&tab<5)setScreen(sections[tab]); return;
+        if(tab>=0&&tab<5)setScreen(sections[tab]);
+        return;
+    }
+    if(x<270&&y>=430&&y<515){
+        std::snprintf(importStatus,sizeof(importStatus),"PROFILE SETUP IS NOT CONNECTED - NO FAKE LOGIN");
+        return;
     }
     if(screen==Screen::Home&&x>=290&&x<890&&y>=420&&y<558){selected=std::max(0,std::min(2,(y-420)/46));confirm();}
     else if(screen==Screen::Import&&x>=290&&y>=235&&y<565)confirm();
