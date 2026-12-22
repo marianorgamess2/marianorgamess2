@@ -40,6 +40,7 @@ int nativePadHandle = -1;
 bool nativeUserServiceReady = false;
 bool nativeTouching = false;
 bool nativeTouchClickDown = false;
+bool nativeL1Down = false, nativeR1Down = false;
 bool renameProfileMode = false;
 char profileNameBuffer[32] = {};
 int targetFps = 60;
@@ -245,6 +246,11 @@ void loadLocalProfiles() {
         std::snprintf(localProfiles[0], sizeof(localProfiles[0]), "Player");
     }
     activeLocalProfile = 0;
+}
+
+void cycleProfile(int delta) {
+    activeLocalProfile = (activeLocalProfile + delta + localProfileCount) % localProfileCount;
+    std::snprintf(importStatus,sizeof(importStatus),"ACTIVE PROFILE: %s",localProfiles[activeLocalProfile]);
 }
 
 void addLocalProfile() {
@@ -637,6 +643,7 @@ int main(int, char**) {
         SDL_Quit();
         return 3;
     }
+    SDL_RenderSetLogicalSize(renderer,W,H);
     // Use the native Orbis pad API for DS4 touch data: this SDL2 port does not
     // define SDL_CONTROLLERTOUCHPAD events.
     int userId = -1;
@@ -732,6 +739,11 @@ int main(int, char**) {
                 const bool touchClick=(padData.buttons & ORBIS_PAD_BUTTON_TOUCH_PAD)!=0;
                 if(touchClick&&!nativeTouchClickDown)activateAt(static_cast<int>(cursorX),static_cast<int>(cursorY));
                 nativeTouchClickDown=touchClick;
+                const bool l1=(padData.buttons & ORBIS_PAD_BUTTON_L1)!=0;
+                const bool r1=(padData.buttons & ORBIS_PAD_BUTTON_R1)!=0;
+                if(l1&&!nativeL1Down)cycleProfile(-1);
+                if(r1&&!nativeR1Down)cycleProfile(1);
+                nativeL1Down=l1; nativeR1Down=r1;
                 nativeTouching=touching;
             }
         }
