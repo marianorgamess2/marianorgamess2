@@ -1,60 +1,83 @@
-# Horizon Runtime — implementación por etapas
+# Horizon Runtime — Minecraft Java Edition 26.3
 
-## Objetivo
+## Objetivo y requisitos confirmados
 
-Ejecutar Minecraft: Java Edition de forma nativa en Orbis/PS4. El frontend de Horizon seguirá siendo C++/SDL2 y el core de gestión seguirá siendo Rust. La JVM es un componente separado: no se reemplaza Java por Rust.
+El objetivo de este runtime es **Minecraft: Java Edition 26.3** para PS4/Orbis x86-64.
 
-## Base técnica elegida
+- Minecraft 26.1 y posteriores requieren **Java 25**; 26.3 hereda ese requisito.
+- Las notas oficiales de 26.3 indican que Minecraft cambió su backend de ventana/entrada de GLFW a **SDL3**.
+- Por lo tanto, el perfil LWJGL 3.2.2/GLFW documentado para Minecraft 1.18.2 NO sirve como perfil de 26.3. No se reutilizará ni se habilitará por error.
+- La JRE 25 de Orbis de CyreneLauncher es un candidato de JVM, no una prueba de que el cliente 26.3 funcione en PS4.
 
-La primera base a evaluar es el port OpenJDK para Orbis mantenido por CyreneLauncher, junto con su runner JNI y sus adaptaciones gráficas. No se copiarán binarios ni código de terceros sin conservar sus licencias, avisos y revisiones exactas. Antes de integrar componentes se fijará un commit/release y se verificará su procedencia.
-
-Referencias:
+Fuentes:
+- https://www.minecraft.net/en-us/article/minecraft-java-edition-26-3
+- https://www.minecraft.net/en-us/article/minecraft-java-edition-26-1
 - https://github.com/CyreneLauncher/orbis-openjdk
 - https://github.com/CyreneLauncher/CyreneLauncher/tree/main/orbis-java-app
-- https://github.com/CyreneLauncher/CyreneLauncher/blob/main/orbis-java-app/README.md
 
-## Alcance y límites conocidos
+## Base de runtime fijada
 
-- OpenJDK 17/21/25 tiene ports publicados para Orbis; cada versión de Minecraft requiere una versión mínima de Java distinta.
-- El runner de referencia usa la JNI Invocation API, carga una aplicación Java y proporciona servicios de pantalla/entrada.
-- Minecraft no funciona con la JVM sola: necesita bibliotecas nativas compatibles, especialmente LWJGL, además de gráficos, audio, entrada y red.
-- La documentación del runner de referencia enumera un perfil LWJGL exacto para Minecraft 1.18.2 (LWJGL 3.2.2). Eso lo convierte en el primer candidato de prueba, no en una promesa de compatibilidad completa.
-- El runtime y el frontend Horizon todavía no están integrados. No habilitar PLAY hasta que el arranque real de la JVM y una prueba gráfica se completen en una PS4.
+Primera dependencia para evaluar: artefacto **jre25-orbis-x86_64.tar.xz** publicado por CyreneLauncher.
 
-## Hitos
+- Release: https://github.com/CyreneLauncher/orbis-openjdk/releases/tag/download
+- Archivo: jre25-orbis-x86_64.tar.xz
+- Tamaño comprimido publicado: 25,953,632 bytes
+- SHA-256 publicado: e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbccba2457032
+- Commit fuente declarado por la release: 82edc43c2020f675d44d133d6f27f5d28e675be9
+- Manifiesto local: runtime/runtime.lock.json
 
-### R0 — JVM independiente
-1. Fijar las revisiones del OpenJDK Orbis y runner JNI.
-2. Compilar/obtener JDK 17 con sus módulos nativos compatibles.
-3. Crear un runner mínimo que ejecute HelloWorld y guarde log.
-4. Validar el PKG y probarlo en la PS4 real.
+La descarga debe validarse contra SHA-256 antes de extraerla. No descargar ni ejecutar un runtime desde una URL mutable sin verificar el hash. Hay que conservar el archivo de licencia y el manifiesto de procedencia del propio runtime.
 
-Criterio de salida: la consola ejecuta una clase Java y el log confirma versión de Java, arquitectura y salida correcta.
+## Arquitectura Horizon
 
-### R1 — gráficos y LWJGL
-1. Integrar el bundle de gráficos Orbis compatible con la revisión de OpenJDK.
-2. Ejecutar una prueba de ventana/contexto y entrada.
-3. Validar el perfil LWJGL 3.2.2 de Minecraft 1.18.2.
-4. Medir memoria y estabilidad en PS4 Slim.
+- **Rust:** gestión de instancias, verificación de archivos, configuración, resolución de argumentos, límites de memoria y coordinación del proceso.
+- **Runner Orbis nativo:** puente JNI Invocation API para iniciar la JVM Java 25.
+- **Minecraft 26.3:** cliente Java original; no se reescribe ni se convierte a Rust.
+- **Gráficos/entrada/audio:** port nativo compatible con el backend SDL3 de 26.3, además de la ruta gráfica Orbis. No asumir compatibilidad GLFW.
+- **Frontend actual:** C++/SDL2; todavía no está enlazado con el crate Rust.
 
-Criterio de salida: una aplicación Java crea el contexto gráfico y renderiza en la consola sin bloquear ni cerrar el proceso.
+El runner de referencia Cyrene usa un eboot nativo, un JAR bootstrap y runtimes instalados por separado. Su documentación pública declara soporte de JVM por JNI y un modo GPU, pero su perfil LWJGL exacto registrado es para Minecraft 1.18.2. Eso no demuestra compatibilidad con 26.3.
 
-### R2 — Minecraft mínimo
-1. Resolver el manifiesto de una versión concreta y su classpath.
-2. Comprobar la versión mínima de Java y las bibliotecas nativas requeridas.
-3. Lanzar el cliente con argumentos reproducibles y registrar stdout/stderr.
-4. Probar menú, mundo local, guardado y cierre.
+## Etapas y criterios de aceptación
+
+### R0 — JVM Java 25 aislada
+1. Descargar el runtime fijado en runtime.lock.json en CI.
+2. Verificar SHA-256, extraer en un directorio de staging y auditar estructura/licencias.
+3. Preparar un runner Orbis mínimo que cargue la JVM por JNI.
+4. Ejecutar una clase HelloWorld y escribir versión/arquitectura/resultado en un log.
+
+Criterio de salida: HelloWorld se ejecuta en una PS4 real y el log confirma Java 25. Un build verde de CI no sustituye esta prueba.
+
+### R1 — backend SDL3 y gráficos Orbis para 26.3
+1. Auditar la revisión fijada de sdl-orbis y sus APIs SDL3 reales.
+2. Identificar el binding nativo SDL3 que usa exactamente Minecraft 26.3 y sus bibliotecas.
+3. Construir una prueba Java mínima de creación de ventana/contexto, entrada y cierre.
+4. Verificar audio y salida gráfica en hardware.
+
+Criterio de salida: la prueba gráfica/entrada/audio se mantiene estable en la consola. No usar el perfil GLFW de 1.18.2 como sustituto.
+
+### R2 — cliente Minecraft 26.3
+1. Resolver el manifiesto oficial de 26.3 y validar hashes/tamaños de bibliotecas.
+2. Construir el classpath y los argumentos del cliente sin ejecutar shell ni aceptar rutas arbitrarias.
+3. Portar/adaptar solo las bibliotecas nativas que falten y respetar sus licencias.
+4. Probar menú, mundo local, guardado, cierre y recuperación de Horizon.
+
+Criterio de salida: cliente vanilla 26.3 llega al menú y carga un mundo en PS4 real.
 
 ### R3 — integración Horizon
-1. Convertir el runner en un componente invocable desde Horizon.
-2. Pasar la ruta de instancia, versión, classpath y opciones JVM mediante una interfaz validada.
-3. Mostrar errores/logs en la UI y recuperar el launcher al cerrar Minecraft.
-4. Habilitar PLAY solo para perfiles que hayan superado pruebas en hardware.
+1. Integrar el runner y el control de instancias con el core Rust mediante una ABI C estable.
+2. Mostrar errores y logs desde la interfaz.
+3. Activar PLAY solo cuando R0, R1 y R2 hayan pasado en hardware.
 
-## Seguridad y distribución
+## Estado real
 
-- No descargar ni ejecutar JARs arbitrarios desde rutas no verificadas.
-- Verificar hashes de runtimes, bibliotecas y archivos descargados.
-- Respetar licencias de OpenJDK, Mesa, LWJGL, SDL, OpenAL y demás dependencias.
-- No incluir cuentas, tokens ni credenciales en el PKG o en CI.
-- Una compilación exitosa no sustituye una prueba en la consola.
+- [x] Requisito Java 25 confirmado para 26.3.
+- [x] Cambio GLFW → SDL3 confirmado en las notas oficiales 26.3.
+- [x] Artefacto candidato OpenJDK 25 Orbis identificado y hash fijado.
+- [ ] Runtime descargado, auditado e integrado en Horizon.
+- [ ] Runner JNI Java 25 compilado dentro del proyecto Horizon.
+- [ ] HelloWorld probado en PS4 real.
+- [ ] Backend SDL3/graphics/audio validado para Minecraft 26.3.
+- [ ] Minecraft 26.3 iniciado en PS4 real.
+
+**No habilitar PLAY mientras los hitos de hardware estén pendientes.**
