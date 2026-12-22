@@ -1,6 +1,6 @@
 # Horizon Launcher — PS4
 
-Proyecto homebrew para PS4 14.02 + GoldHEN. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
+Proyecto homebrew para PS4 con GoldHEN. Objetivo de compatibilidad: firmware 14.04, 14.02 y anteriores; el soporte efectivo debe confirmarse en hardware. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
 
 ## Versión 1.03 — primera interfaz gráfica
 
@@ -30,7 +30,7 @@ El workflow inspecciona que el ejecutable tenga el encabezado SELF esperado y qu
 
 ## Compilar
 
-En GitHub: **Actions → Build Horizon Launcher 1.03 PS4 validation → Run workflow**. Cuando termine correctamente, descargar el artefacto `horizon-launcher-1.01-ps4`.
+En GitHub: **Actions → Build Horizon Launcher 1.03 PS4 validation → Run workflow**. Cuando termine correctamente, descargar el artefacto `horizon-launcher-1.03-ps4`.
 
 Un resultado verde significa que la compilación y las comprobaciones automáticas pasaron; la compatibilidad final solo queda confirmada cuando se instala y abre en la PS4.
-\n\nLa compilación 1.03 agrega una interfaz SDL2 inicial. La compilación automática no demuestra todavía que el PKG se instale o ejecute en hardware. El paquete ahora incluye también el icono `sce_sys/icon0.png`, un archivo obligatorio en la estructura habitual de aplicaciones PS4.\n
+\n\nLa compilación 1.03 carga FreeType antes de crear la ventana SDL2 y comprueba los módulos de sistema incluidos en el PKG. El empaquetador actual establece `SYSTEM_VER=0`, que evita declarar un requisito mínimo superior, pero no garantiza por sí solo compatibilidad con todos los firmwares. La compilación automática tampoco sustituye la prueba en una PS4 real.\n
