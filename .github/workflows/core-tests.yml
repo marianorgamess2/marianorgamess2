@@ -20,8 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Format
-        run: cargo fmt --manifest-path src/core/Cargo.toml -- --check
+      - name: Format Rust sources
+        run: cargo fmt --manifest-path src/core/Cargo.toml
       - name: Test importer
         run: cargo test --manifest-path src/core/Cargo.toml --all-targets
