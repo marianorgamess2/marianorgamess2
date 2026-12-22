@@ -52,6 +52,20 @@ jobs:
           cmake --build "$GITHUB_WORKSPACE/build-ps4" --parallel 2
           test -s "$GITHUB_WORKSPACE/build-ps4/eboot.bin"
 
+      - name: Prepare OpenSSL 1.1 for legacy PKG tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openssl11"
+          curl -fL --retry 3 \
+            "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb" \
+            -o "$RUNNER_TEMP/libssl1.1.deb"
+          dpkg-deb -x "$RUNNER_TEMP/libssl1.1.deb" "$RUNNER_TEMP/openssl11"
+          LIBDIR="$RUNNER_TEMP/openssl11/usr/lib/x86_64-linux-gnu"
+          test -s "$LIBDIR/libssl.so.1.1"
+          test -s "$LIBDIR/libcrypto.so.1.1"
+          echo "PS4_PKGTOOL_OPENSSL_LIB=$LIBDIR" >> "$GITHUB_ENV"
+
       - name: Package Horizon boot test PKG
         shell: bash
         run: |
