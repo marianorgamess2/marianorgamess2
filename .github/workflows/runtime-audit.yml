@@ -64,6 +64,8 @@ jobs:
                       provenance.append(m)
                   if m.issym() or m.islnk():
                       target = pathlib.PurePosixPath(m.linkname)
+                      if target.is_absolute():
+                          raise SystemExit(f"Absolute link: {m.name} -> {m.linkname}")
                       resolved = p.parent.joinpath(target)
                       stack = []
                       for part in resolved.parts:
@@ -73,6 +75,18 @@ jobs:
                               stack.pop()
                           elif part not in ("", "."):
                               stack.append(part)
+              # Require the actual Orbis JVM payload, not merely a valid archive.
+              required_suffixes = (
+                  "lib/server/libjvm.prx",
+                  "lib/modules",
+                  "lib/orbis-modules.list",
+              )
+              missing = [
+                  suffix for suffix in required_suffixes
+                  if not any(name == suffix or name.endswith("/" + suffix) for name in names)
+              ]
+              if missing:
+                  raise SystemExit("Runtime is missing required JVM files: " + ", ".join(missing))
               if total > 1024 * 1024 * 1024:
                   raise SystemExit(f"Unexpected expanded size: {total} bytes")
               if len(provenance) != 1:
