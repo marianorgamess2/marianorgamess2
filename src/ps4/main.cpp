@@ -349,6 +349,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     fill(r,0,0,W,5,{137,86,255,255});
     if (introActive) {
         const Uint32 elapsed = now - introStarted;
+        if (elapsed >= 2500) introActive = false;
         const float in = std::min(1.0f, elapsed / 650.0f);
         const float out = elapsed > 1850 ? std::max(0.0f, 1.0f - (elapsed - 1850) / 650.0f) : 1.0f;
         const Uint8 alpha = static_cast<Uint8>(255.0f * in * out);
