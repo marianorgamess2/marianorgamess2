@@ -87,6 +87,14 @@ bool searchDirectory(const std::string& path, int depth, int& visited) {
 
 constexpr const char* INSTALL_PATH = "/data/horizon/.minecraft";
 
+bool minecraft263FilesPresent() {
+    const std::string root = INSTALL_PATH;
+    return hasMinecraftLayout(root) &&
+        isDirectory(root + "/versions/26.3") &&
+        isRegularFile(root + "/versions/26.3/26.3.json");
+}
+
+
 bool ensureDirectory(const std::string& path) {
     if (path.empty()) return false;
     if (isDirectory(path)) return true;
@@ -250,10 +258,12 @@ void change(int delta) {
 void confirm() {
     if (screen == Screen::Home) {
         if (selected == 0) {
-            if (!java25RuntimePresent()) {
+            if (!minecraft263FilesPresent()) {
+                std::snprintf(importStatus, sizeof(importStatus), "MINECRAFT 26.3 FILES MISSING - IMPORT .MINECRAFT");
+            } else if (!java25RuntimePresent()) {
                 std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 MISSING - EXPECTED /DATA/HORIZON/RUNTIME25");
             } else {
-                std::snprintf(importStatus, sizeof(importStatus), "JAVA 25 FOUND - JNI RUNNER NOT YET INTEGRATED");
+                std::snprintf(importStatus, sizeof(importStatus), "FILES OK - ORBIS JNI AND SDL3 GAME BACKEND NOT INTEGRATED");
             }
         } else if (selected == 1) {
             screen = Screen::Import;
@@ -285,7 +295,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     if (screen == Screen::Home) {
         text(r,84,195,"WELCOME",3,{235,242,255,255});
         const char* labels[] = {"PLAY","IMPORT DATA","SETTINGS"};
-        const char* hints[] = {"CHECK JAVA 25 RUNTIME","FIND OR COPY A MINECRAFT FOLDER","SCAN DATA AND USB DEVICES"};
+        const char* hints[] = {"CHECK MC 26.3 AND JAVA 25","FIND OR COPY A MINECRAFT FOLDER","SCAN DATA AND USB DEVICES"};
         for (int i=0;i<3;++i) {
             int y=270+i*112;
             bool active=i==selected;
