@@ -34,7 +34,7 @@ bool isRegularFile(const std::string& path) {
     return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
-// Preflight only: the Orbis JNI runner is not integrated in this build.
+// Java 25 runtime presence check; PLAY performs a real JNI VM smoke test below.
 bool java25RuntimePresent() {
     const std::string home = JAVA_HOME;
     return isDirectory(home) &&
@@ -93,7 +93,8 @@ bool minecraft263FilesPresent() {
     const std::string root = INSTALL_PATH;
     return hasMinecraftLayout(root) &&
         isDirectory(root + "/versions/26.3") &&
-        isRegularFile(root + "/versions/26.3/26.3.json");
+        isRegularFile(root + "/versions/26.3/26.3.json") &&
+        isRegularFile(root + "/versions/26.3/26.3.jar");
 }
 
 
