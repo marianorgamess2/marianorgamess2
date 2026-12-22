@@ -28,6 +28,7 @@ float cursorTargetX = W * 0.5f, cursorTargetY = H * 0.5f;
 float selectionY = 270.0f;
 bool cursorVisible = true;
 int nativePadHandle = -1;
+bool nativeUserServiceReady = false;
 bool nativeTouching = false;
 int nativeTouchWidth = 1920, nativeTouchHeight = 943;
 float selectionPulse = 0.0f;
@@ -469,7 +470,7 @@ int main(int, char**) {
     int userId = -1;
     if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE) >= 0 &&
         sceSysmoduleLoadModule(ORBIS_SYSMODULE_INTERNAL_PAD) >= 0 &&
-        sceUserServiceInitialize(nullptr) >= 0 &&
+        (nativeUserServiceReady = (sceUserServiceInitialize(nullptr) >= 0)) &&
         sceUserServiceGetInitialUser(&userId) >= 0 &&
         scePadInit() >= 0 && userId >= 0) {
         nativePadHandle = scePadOpen(userId, ORBIS_PAD_PORT_TYPE_STANDARD, 0, nullptr);
@@ -554,6 +555,7 @@ int main(int, char**) {
         SDL_Delay(16);
     }
     if (nativePadHandle >= 0) scePadClose(nativePadHandle);
+    if (nativeUserServiceReady) sceUserServiceTerminate();
     if (controller) SDL_GameControllerClose(controller);
     if (stick) SDL_JoystickClose(stick);
     SDL_DestroyRenderer(renderer);
