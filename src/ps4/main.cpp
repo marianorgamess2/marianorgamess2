@@ -25,7 +25,8 @@ bool introActive = true;
 Uint32 introStarted = 0;
 float cursorX = W * 0.5f, cursorY = H * 0.5f;
 float cursorTargetX = W * 0.5f, cursorTargetY = H * 0.5f;
-float selectionY = 270.0f;
+float selectionY = 420.0f;
+Uint32 screenChangedAt = 0;
 bool cursorVisible = true;
 int nativePadHandle = -1;
 bool nativeUserServiceReady = false;
@@ -296,7 +297,7 @@ void change(int delta) {
     if (next != selected) selectionPulse = 1.0f;
     selected = next;
 }
-void setScreen(Screen next) { if(screen!=next){screen=next;selected=0;selectionPulse=1.0f;} }
+void setScreen(Screen next) { if(screen!=next){screen=next;selected=0;selectionPulse=1.0f;screenChangedAt=SDL_GetTicks();} }
 void cycleSection(int delta) {
     const Screen sections[]={Screen::Home,Screen::Worlds,Screen::Multiplayer,Screen::Packs,Screen::Settings};
     int current=0; for(int i=0;i<5;++i) if(sections[i]==screen) current=i;
@@ -346,7 +347,9 @@ void drawCursor(SDL_Renderer* r) {
 void render(SDL_Renderer* r, SDL_Window* window) {
     const Uint32 now=SDL_GetTicks(); const float dt=1.0f/60.0f;
     selectionPulse=std::max(0.0f,selectionPulse-dt*2.8f);
-    selectionY+=(265.0f+selected*105.0f-selectionY)*0.22f;
+    const float selectionTarget = screen==Screen::Home ? 420.0f+selected*46.0f :
+                                  (screen==Screen::Settings ? 300.0f+selected*90.0f : 300.0f);
+    selectionY+=(selectionTarget-selectionY)*0.22f;
     cursorX+=(cursorTargetX-cursorX)*0.34f; cursorY+=(cursorTargetY-cursorY)*0.34f;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     fill(r,0,0,W,H,{10,9,24,255});
@@ -393,8 +396,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         const char* actions[]={"PLAY","IMPORT GAME FILES","PROFILE OPTIONS"};
         for(int i=0;i<3;++i){int y=420+i*46;bool active=i==selected;
             fill(r,X+24,y,535,36,active?SDL_Color{89,51,135,255}:SDL_Color{39,31,61,255});
-            if(active)fill(r,X+24,y,4,36,{189,133,255,255});
             text(r,X+44,y+12,actions[i],1,{246,240,255,255});}
+        fill(r,X+24,static_cast<int>(selectionY),4,36,{205,151,255,255});
         fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
         text(r,922,324,minecraft263FilesPresent()?"GAME FILES FOUND":"GAME FILES MISSING",1,minecraft263FilesPresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
         text(r,922,359,java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED",1,java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
@@ -427,6 +430,10 @@ void render(SDL_Renderer* r, SDL_Window* window) {
             text(r,X+46,y+23,opts[i],1,{242,235,252,255});}
         text(r,X+28,500,"INSTALL TARGET: /DATA/HORIZON/.MINECRAFT",1,{163,147,190,255});
         text(r,X,610,"SETTINGS OPTIONS WILL BE ADDED IN THIS RELEASE",1,{255,197,120,255});
+    }
+    if(screenChangedAt && now-screenChangedAt<220){
+        const Uint8 fade=static_cast<Uint8>(150.0f*(1.0f-float(now-screenChangedAt)/220.0f));
+        fill(r,28,112,1224,570,{8,6,18,fade});
     }
     drawCursor(r);SDL_RenderPresent(r);SDL_UpdateWindowSurface(window);
 }
