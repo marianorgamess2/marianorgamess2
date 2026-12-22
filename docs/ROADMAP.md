@@ -1,27 +1,42 @@
-# Hoja de ruta técnica
+# Hoja de ruta técnica de Horizon
 
-## Fase 0 — validar el entorno
-- Compilar el ejemplo oficial mínimo de Orbis.
-- Empaquetar un PKG.
-- Instalarlo y comprobar que la PS4 lo inicia.
+## Fase 0 — cadena de compilación
+- [x] Compilar el ejemplo nativo de Orbis.
+- [x] Generar PKG mediante GitHub Actions.
+- [x] Verificar encabezado SELF y metadatos básicos del PKG.
+- [ ] Validar cada build en una PS4 real.
 
-## Fase 1 — launcher nativo
-- Crear la aplicación Horizon propia.
-- Dibujar una pantalla inicial y menú.
-- Integrar eventos de mando, teclado y mouse usando APIs soportadas por Orbis.
-- Probar cada cambio con un PKG.
+## Fase 1 — launcher nativo SDL2
+- [x] Pantallas Inicio, Importar y Ajustes.
+- [x] Navegación por teclado.
+- [x] Eventos de cruceta SDL mediante `SDL_JOYHATMOTION`.
+- [x] Acciones de mando Cross/Circle.
+- [x] Mouse en Inicio y Ajustes, con acción de importar desde la pantalla Importar.
+- [ ] Prueba completa de todos los botones con DualShock 4 en hardware.
+- [ ] Integrar el logo personalizado en icon0/PKG.
 
-## Fase 2 — gestión de archivos
-- Enumerar dispositivos USB con rutas reales de Orbis.
-- Elegir ZIP desde la interfaz.
-- Extraer a una carpeta temporal con protección contra Zip Slip.
-- Validar .minecraft/assets, libraries y versions.
-- Guardar la ruta de instalación de forma persistente.
+## Fase 2 — gestión de datos
+- [x] Buscar `.minecraft` y `minecraftps4` en `/data/pkg`, `/data` y montajes USB.
+- [x] Validar `assets`, `libraries` y `versions`.
+- [x] Copiar carpetas y rechazar symlinks/archivos especiales.
+- [x] Comprobar la copia al terminar.
+- [ ] Hacer importación transaccional con staging, rollback y comprobación de espacio libre.
+- [ ] Integrar el importador ZIP Rust en el ejecutable Orbis.
+- [ ] Persistir y editar la ruta desde Ajustes en PS4.
 
-## Fase 3 — cliente de juego
-- Investigar un runtime/cliente Minecraft compatible con Orbis.
-- Resolver renderizado, audio, entrada, red, memoria y compatibilidad de versión.
-- No habilitar JUGAR hasta que el cliente arranque realmente.
+## Fase 3 — core Rust
+- [x] Importador ZIP independiente con validación de rutas y límites.
+- [x] Pruebas unitarias de estructura válida, ZIP incompleto y path traversal.
+- [ ] Definir ABI C estable para frontend PS4.
+- [ ] Compilar Rust para un target compatible con Orbis y enlazarlo al PKG.
+- [ ] Ejecutar pruebas del core integrado en hardware.
 
-## Lenguaje
-El launcher apunta a Rust, pero primero se valida la cadena nativa de PS4. Rust necesita un target y runtime adecuados para Orbis; no se debe asumir que un binario Rust de PC funciona en PS4.
+## Fase 4 — ejecución de Minecraft
+- [ ] Identificar un runtime/cliente que pueda ejecutarse legal y técnicamente en Orbis.
+- [ ] Resolver renderizado, audio, entrada, memoria, archivos y red.
+- [ ] Implementar el lanzamiento real.
+- [ ] No habilitar PLAY hasta superar pruebas de arranque reales.
+
+## Nota de arquitectura
+
+La lógica compartida del launcher/importador está en Rust. El frontend PS4 actual es C++/SDL2 y todavía no enlaza el crate Rust. Minecraft Java Edition requiere su propio runtime compatible; escribir el launcher en Rust no convierte Java en Rust ni resuelve por sí solo la ejecución en Orbis.
