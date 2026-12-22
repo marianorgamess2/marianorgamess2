@@ -530,9 +530,10 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     }
     text(r,48,405,"+ ADD PROFILE",1,{175,144,229,255});
     text(r,48,435,"MICROSOFT LOGIN",1,{117,108,139,255});
-    text(r,48,475,"INSTANCE",2,{183,155,226,255});
-    fill(r,46,505,198,62,{29,26,49,255});text(r,60,522,"MINECRAFT",2,{236,230,248,255});
-    text(r,60,547,"JAVA 26.3",1,{164,145,195,255});
+    text(r,48,475,"EDIT PROFILE NAME",1,{175,144,229,255});
+    text(r,48,505,"INSTANCE",2,{183,155,226,255});
+    roundedFill(r,46,535,198,62,12,{29,26,49,255});text(r,60,552,"MINECRAFT",2,{236,230,248,255});
+    text(r,60,577,"JAVA 26.3",1,{164,145,195,255});
     text(r,48,590,"STORAGE",1,{183,155,226,255});text(r,48,615,"/DATA/HORIZON",1,{135,126,157,255});
     text(r,48,620,UI_ONLY_BUILD?"LAUNCHER UI TEST":"HORIZON 1.16",1,{161,130,218,255});
     const int X=292;
@@ -550,7 +551,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,X+28,382,UI_ONLY_BUILD?"VISUAL PREVIEW - NO GAME BACKEND":"LOCAL INSTANCE / JAVA 25",1,{162,146,189,255});
         const char* actions[]={"PLAY","IMPORT GAME FILES","PROFILE OPTIONS"};
         for(int i=0;i<3;++i){int y=420+i*46;bool active=i==selected;
-            fill(r,X+24,y,535,36,active?SDL_Color{89,51,135,255}:SDL_Color{39,31,61,255});
+            roundedFill(r,X+24,y,535,36,9,active?SDL_Color{89,51,135,255}:SDL_Color{39,31,61,255});
             text(r,X+44,y+12,actions[i],1,{246,240,255,255});}
         fill(r,X+24,static_cast<int>(selectionY),4,36,{205,151,255,255});
         fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
@@ -581,16 +582,23 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,X,610,"CROSS IMPORT CIRCLE BACK",1,{139,128,163,255});
     }else{
         text(r,X,151,"SETTINGS",3,{246,241,255,255});text(r,X,194,"LAUNCHER CONFIGURATION",1,{169,145,207,255});
-        fill(r,X,235,895,330,{25,21,44,255});const char* opts[]={"SCAN FOR MINECRAFT DATA","BACK TO HOME"};
-        for(int i=0;i<2;++i){int y=300+i*90;bool active=i==selected;
-            fill(r,X+24,y,840,58,active?SDL_Color{67,42,99,255}:SDL_Color{35,29,55,255});
-            text(r,X+46,y+23,opts[i],1,{242,235,252,255});}
-        text(r,X+28,500,"INSTALL TARGET: /DATA/HORIZON/.MINECRAFT",1,{163,147,190,255});
-        text(r,X,610,"SETTINGS OPTIONS WILL BE ADDED IN THIS RELEASE",1,{255,197,120,255});
+        fill(r,X,235,895,330,{25,21,44,255});
+        const char* opts[]={"SCAN FOR MINECRAFT DATA",targetFps==60?"FRAME LIMIT: 60 FPS":"FRAME LIMIT: 30 FPS","RENAME ACTIVE PROFILE","BACK TO HOME"};
+        for(int i=0;i<4;++i){int y=270+i*66;bool active=i==selected;
+            roundedFill(r,X+24,y,840,50,11,active?SDL_Color{67,42,99,255}:SDL_Color{35,29,55,255});
+            text(r,X+46,y+20,opts[i],1,{242,235,252,255});}
+        text(r,X+28,545,"FPS IS A FRAME CAP, NOT A PERFORMANCE GUARANTEE",1,{163,147,190,255});
+        text(r,X,610,"SETTINGS",1,{255,197,120,255});
     }
     if(screenChangedAt && now-screenChangedAt<220){
         const Uint8 fade=static_cast<Uint8>(150.0f*(1.0f-float(now-screenChangedAt)/220.0f));
         fill(r,28,112,1224,570,{8,6,18,fade});
+    }
+    if(renameProfileMode){
+        roundedFill(r,330,270,620,150,14,{39,30,61,245});
+        text(r,365,300,"RENAME PROFILE - TYPE WITH KEYBOARD",1,{242,235,252,255});
+        roundedFill(r,365,335,550,42,8,{20,17,34,255});
+        text(r,382,350,profileNameBuffer,2,{255,255,255,255});
     }
     drawCursor(r);SDL_RenderPresent(r);SDL_UpdateWindowSurface(window);
 }
