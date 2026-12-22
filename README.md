@@ -1,41 +1,35 @@
 # Horizon Launcher — PS4
 
-Proyecto para PS4 14.02 + GoldHEN, desarrollado desde celular usando GitHub y GitHub Actions.
+Proyecto homebrew para PS4 14.02 + GoldHEN. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
 
-## Estado actual
+## Versión 1.01 — validación nativa
 
-- [x] Repositorio y compilación en la nube configurados.
-- [x] Primer código nativo Orbis: prueba de arranque Horizon.
-- [x] Workflow que intenta compilar y empaquetar un PKG de prueba.
-- [ ] Compilación ejecutada y PKG descargable.
-- [ ] Interfaz gráfica real.
-- [ ] Importador ZIP seguro para .minecraft.
-- [ ] Memoria de la ruta de instalación.
-- [ ] Acceso USB y almacenamiento persistente.
-- [ ] Teclado, mouse y DualShock 4.
-- [ ] Cliente Minecraft compatible con Orbis.
+- [x] Repositorio y compilación en la nube.
+- [x] Código de arranque Orbis con comprobaciones básicas.
+- [x] Verificación del encabezado SELF y del artefacto PKG en CI.
+- [ ] Instalación y ejecución confirmadas en PS4 14.02.
+- [ ] Interfaz gráfica del launcher.
+- [ ] Importador ZIP de la carpeta .minecraft.
+- [ ] Guardado de la ubicación elegida.
+- [ ] Navegación con DualShock 4, teclado y mouse.
+- [ ] Cliente/runtime Minecraft compatible con Orbis.
 
-## Generar el primer PKG
+## Qué incluye 1.01
 
-1. Abrí la pestaña **Actions**.
-2. Elegí **Build Horizon PS4 boot test**.
-3. Tocá **Run workflow** y confirmá.
-4. Esperá que termine.
-5. Si el trabajo queda verde, abrí la ejecución y descargá el artefacto `horizon-ps4-boot-test`.
+La 1.01 es una compilación de validación: arranca un proceso nativo Orbis, ejecuta comprobaciones sencillas y muestra mensajes de diagnóstico. **Todavía no es el launcher gráfico y no ejecuta Minecraft.** El PKG no incluye archivos propietarios del juego.
 
-También se ejecuta automáticamente cuando se modifican los archivos del proyecto.
+El workflow inspecciona que el ejecutable tenga el encabezado SELF esperado y que el empaquetador genere el PKG con el identificador de contenido previsto. Esas verificaciones de CI no sustituyen la prueba en una PS4 real.
 
-## Qué hace el primer PKG
+## Próximas etapas si 1.01 abre correctamente
 
-El primer hito es deliberadamente pequeño: un proceso nativo Orbis que escribe un mensaje de diagnóstico y permanece abierto. Sirve para probar la toolchain, el empaquetado y el arranque en hardware. **No es todavía el launcher gráfico, no extrae Minecraft y no ejecuta el juego.**
+1. Crear la interfaz gráfica del launcher y la navegación con mando.
+2. Añadir soporte de teclado y mouse.
+3. Implementar selección de USB, lectura del ZIP, extracción segura y validación de .minecraft.
+4. Guardar la ruta elegida y permitir volver a detectarla.
+5. Investigar e integrar un runtime/cliente que realmente pueda ejecutarse en Orbis. Minecraft Java no se convierte automáticamente a Rust: esta es la parte técnica más grande y todavía no está resuelta.
 
-## Importante sobre Rust y Minecraft
+## Compilar
 
-La aplicación final apunta a tener la lógica del launcher en Rust, pero primero estamos validando la toolchain nativa de PS4. No damos por hecho que un binario Rust de PC pueda ejecutarse en Orbis. Minecraft Java tampoco se convierte automáticamente a Rust: hace falta un cliente/runtime que funcione en PS4, una tarea separada y todavía no resuelta.
+En GitHub: **Actions → Build Horizon Launcher 1.01 PS4 validation → Run workflow**. Cuando termine correctamente, descargar el artefacto `horizon-launcher-1.01-ps4`.
 
-## Equipo de trabajo
-
-- Celular: editar y descargar archivos desde GitHub.
-- GitHub Actions: compilar en la nube.
-- USB: transferir el PKG.
-- PS4: instalar y probar con el entorno homebrew disponible.
+Un resultado verde significa que la compilación y las comprobaciones automáticas pasaron; la compatibilidad final solo queda confirmada cuando se instala y abre en la PS4.
