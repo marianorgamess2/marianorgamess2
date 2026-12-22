@@ -10,6 +10,7 @@ on:
       - "src/core/Cargo.toml"
       - "README.md"
       - "docs/**"
+      - "runtime/**"
 
 permissions:
   contents: read
