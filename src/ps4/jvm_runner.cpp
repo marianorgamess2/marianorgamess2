@@ -338,15 +338,8 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
     }
 
     std::string minecraftClassPath;
-    if (!buildMinecraftClassPath(minecraftClassPath, message, messageSize)) {
-        vm->DestroyJavaVM();
-        return false;
-    }
+    if (!buildMinecraftClassPath(minecraftClassPath, message, messageSize)) return false;
     std::string classPath = std::string("-Djava.class.path=") + minecraftClassPath;
-    if (!registerNativeInput(env, message, messageSize)) {
-        vm->DestroyJavaVM();
-        return false;
-    }
     std::string javaHome = std::string("-Djava.home=") + JAVA_HOME;
     std::string userDir = std::string("-Duser.dir=") + GAME_HOME;
     std::string tempDir = std::string("-Djava.io.tmpdir=") + TEMP_HOME;
@@ -375,6 +368,11 @@ bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
     const jint createResult = createVm(&vm, reinterpret_cast<void**>(&env), &args);
     if (createResult != JNI_OK || !vm || !env) {
         std::snprintf(message, messageSize, "JNI: JNI_CreateJavaVM failed (%d)", int(createResult));
+        return false;
+    }
+
+    if (!registerNativeInput(env, message, messageSize)) {
+        vm->DestroyJavaVM();
         return false;
     }
 
