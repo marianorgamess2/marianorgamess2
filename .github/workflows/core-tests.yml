@@ -1,0 +1,27 @@
+name: Horizon Rust core tests
+
+on:
+  push:
+    paths:
+      - "src/core/**"
+      - ".github/workflows/core-tests.yml"
+  pull_request:
+    paths:
+      - "src/core/**"
+      - ".github/workflows/core-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --manifest-path src/core/Cargo.toml -- --check
+      - name: Test importer
+        run: cargo test --manifest-path src/core/Cargo.toml --all-targets
