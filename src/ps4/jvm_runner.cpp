@@ -253,9 +253,11 @@ jint JNICALL nativeInputStart(JNIEnv*, jclass) {
     std::fill(joyKeys, joyKeys + 256, false);
     SDL_JoystickEventState(SDL_ENABLE);
     SDL_EventState(SDL_TEXTINPUT, SDL_ENABLE);
+    SDL_StartTextInput();
     return 0;
 }
 void JNICALL nativeInputStop(JNIEnv*, jclass) {
+    SDL_StopTextInput();
     inputQueue.clear();
     std::fill(joyKeys, joyKeys + 256, false);
 }
