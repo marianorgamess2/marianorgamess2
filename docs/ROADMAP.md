@@ -40,3 +40,12 @@
 ## Nota de arquitectura
 
 La lógica compartida del launcher/importador está en Rust. El frontend PS4 actual es C++/SDL2 y todavía no enlaza el crate Rust. Minecraft Java Edition requiere su propio runtime compatible; escribir el launcher en Rust no convierte Java en Rust ni resuelve por sí solo la ejecución en Orbis.
+
+
+## Fase 5 — runtime Java para Orbis
+- [ ] R0: ejecutar HelloWorld con OpenJDK Orbis mediante JNI runner.
+- [ ] R1: validar gráficos, entrada y perfil LWJGL 3.2.2.
+- [ ] R2: ejecutar Minecraft 1.18.2 como primera versión candidata.
+- [ ] R3: integrar runner en Horizon y habilitar PLAY solo tras pruebas reales.
+
+Detalle técnico y criterios de salida: [docs/RUNTIME.md](RUNTIME.md).
