@@ -1,4 +1,5 @@
 #include <SDL2/SDL.h>
+#include <orbis/Sysmodule.h>
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -120,9 +121,21 @@ void render(SDL_Renderer* r, SDL_Window* window) {
 int main(int, char**) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) != 0) {
-        std::printf("Horizon SDL init failed: %s\n", SDL_GetError());
+        std::printf("Horizon SDL init failed: %s\\n", SDL_GetError());
         return 1;
     }
+
+    // Match the official OpenOrbis SDL2 sample: load the PS4 FreeType
+    // system module before creating the SDL window. This avoids a known
+    // Orbis SDL startup failure caused by unresolved FreeType NIDs.
+    const int freetypeResult = sceSysmoduleLoadModule(ORBIS_SYSMODULE_FREETYPE_OL);
+    if (freetypeResult < 0) {
+        std::printf("Horizon FreeType module load failed: 0x%x\\n",
+                    static_cast<unsigned int>(freetypeResult));
+        SDL_Quit();
+        return 4;
+    }
+
     SDL_Window* window = SDL_CreateWindow("Horizon Launcher", SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED, W, H, 0);
     if (!window) {
