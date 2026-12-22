@@ -40,7 +40,8 @@ bool java25RuntimePresent() {
     return isDirectory(home) &&
         isRegularFile(home + "/lib/server/libjvm.prx") &&
         isRegularFile(home + "/lib/modules") &&
-        isRegularFile(home + "/lib/orbis-modules.list");
+        isRegularFile(home + "/lib/orbis-modules.list") &&
+        isRegularFile(home + "/lib/orbis-native-modules.list");
 }
 
 bool hasMinecraftLayout(const std::string& path) {
