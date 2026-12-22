@@ -227,8 +227,30 @@ jobs:
           find "$ROOT/lwjgl-orbis/platform-native" -type f -name '*.prx' -print -quit | grep -q .
           find "$ROOT/sdl-orbis/sdl3" -type f -name '*.prx' -print -quit | grep -q .
           find "$ROOT/openal-soft-orbis/openal" -type f -name '*.prx' -print -quit | grep -q .
+          # The native release archive deliberately excludes the launcher-specific Java facade.
+          # Build it from the exact pinned source and official LWJGL 3.4.3 Java artifacts.
+          mkdir -p "$ROOT/java-jars" "$ROOT/build-src"
+          git clone https://github.com/CyreneLauncher/lwjgl-orbis.git "$ROOT/build-src/lwjgl-orbis"
+          git -C "$ROOT/build-src/lwjgl-orbis" checkout --detach ac58aa74a0800eb3c7eb1da87123486c4d25587a
+          git clone https://github.com/CyreneLauncher/orbis-runtime-support.git "$ROOT/build-src/orbis-runtime-support"
+          git -C "$ROOT/build-src/orbis-runtime-support" checkout --detach 0140f21d327af17c997d1dc01bc708a01745ea97
+          for artifact in lwjgl lwjgl-opengl lwjgl-glfw lwjgl-sdl lwjgl-vulkan; do
+            curl -fL --retry 3 \
+              "https://repo1.maven.org/maven2/org/lwjgl/$artifact/3.4.3/$artifact-3.4.3.jar" \
+              -o "$ROOT/java-jars/$artifact-3.4.3.jar"
+          done
+          python3 "$ROOT/build-src/lwjgl-orbis/build_lwjgl_facade.py" \
+            --boot-jdk "$JAVA_HOME" \
+            --release 3.4.3 \
+            --jars "$ROOT/java-jars" \
+            --downloads "$ROOT/java-downloads" \
+            --fetch \
+            --native-input "$GITHUB_WORKSPACE/src/bootstrap/NativeInput.java" \
+            --output "$ROOT/lwjgl-facade-3.4.3"
+          cp "$ROOT/lwjgl-facade-3.4.3/orbis-lwjgl-3.4.3-adapter.jar" \
+            "$ROOT/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar"
           test -s "$ROOT/lwjgl-orbis/lwjgl-3.4.3/orbis-lwjgl-3.4.3-adapter.jar"
-          echo "Verified LWJGL 3.4.3 SDL3 facade adapter JAR"
+          echo "Built and verified LWJGL 3.4.3 SDL3/GLFW Java facade adapter"
           echo "HORIZON_GRAPHICS_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Orbis graphics release assets verified and staged"
 
