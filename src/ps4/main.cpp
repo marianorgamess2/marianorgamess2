@@ -222,6 +222,8 @@ void fill(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
     SDL_RenderFillRect(r, &rect);
 }
 
+void back();
+
 void change(int delta) {
     const int count = screen == Screen::Home ? 3 : (screen == Screen::Settings ? 2 : 1);
     selected = std::max(0, std::min(count - 1, selected + delta));
@@ -259,8 +261,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
 
     if (screen == Screen::Home) {
         text(r,84,195,"WELCOME",3,{235,242,255,255});
-        const char* labels[] = {"PLAY","IMPORT ZIP","SETTINGS"};
-        const char* hints[] = {"MINECRAFT RUNTIME NOT CONNECTED","ADD YOUR .MINECRAFT ZIP","CONFIGURE YOUR DATA FOLDER"};
+        const char* labels[] = {"PLAY","IMPORT DATA","SETTINGS"};
+        const char* hints[] = {"MINECRAFT RUNTIME NOT CONNECTED","FIND OR COPY A MINECRAFT FOLDER","SCAN DATA AND USB DEVICES"};
         for (int i=0;i<3;++i) {
             int y=270+i*112;
             bool active=i==selected;
@@ -378,6 +380,8 @@ int main(int, char**) {
                     selected=std::max(0,std::min(2,(y-270)/112)); confirm();
                 } else if (screen == Screen::Settings && y>=323 && y<487) {
                     selected=std::max(0,std::min(1,(y-323)/82)); confirm();
+                } else if (screen == Screen::Import && y>=380 && y<540) {
+                    confirm();
                 } else if (screen != Screen::Home && y>620) back();
             }
         }
