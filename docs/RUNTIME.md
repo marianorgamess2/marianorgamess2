@@ -22,7 +22,7 @@ Primera dependencia para evaluar: artefacto **jre25-orbis-x86_64.tar.xz** public
 - Release: https://github.com/CyreneLauncher/orbis-openjdk/releases/tag/download
 - Archivo: jre25-orbis-x86_64.tar.xz
 - Tamaño comprimido publicado: 25,953,632 bytes
-- SHA-256 publicado: e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbba2457032
+- SHA-256 del manifiesto `SHA256SUMS`: 9ef2775f2583f5fa4d3caca9ac9e6f092380c8c3c418a390db52cb8186694af2
 - Commit fuente declarado por la release: 82edc43c2020f675d44d133d6f27f5d28e675be9
 - Manifiesto local: runtime/runtime.lock.json
 
