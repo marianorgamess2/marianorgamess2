@@ -203,7 +203,7 @@ void saveLocalProfiles() {
     FILE* file = std::fopen("/data/horizon/profiles.txt", "w");
     if (!file) return;
     for (int i = 0; i < localProfileCount; ++i)
-        std::fprintf(file, "%s\\n", localProfiles[i]);
+        std::fprintf(file, "%s\n", localProfiles[i]);
     std::fclose(file);
 }
 
@@ -214,7 +214,7 @@ void loadLocalProfiles() {
     char line[64];
     while (localProfileCount < MAX_LOCAL_PROFILES && std::fgets(line, sizeof(line), file)) {
         size_t n = std::strlen(line);
-        while (n && (line[n-1] == '\\n' || line[n-1] == '\\r')) line[--n] = 0;
+        while (n && (line[n-1] == '\n' || line[n-1] == '\r')) line[--n] = 0;
         if (!n) continue;
         bool valid = true;
         for (size_t i = 0; i < n; ++i)
@@ -514,7 +514,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
 int main(int, char**) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0) {
-        std::printf("Horizon SDL init failed: %s\\n", SDL_GetError());
+        std::printf("Horizon SDL init failed: %s\n", SDL_GetError());
         return 1;
     }
 
@@ -523,7 +523,7 @@ int main(int, char**) {
     // Orbis SDL startup failure caused by unresolved FreeType NIDs.
     const int freetypeResult = sceSysmoduleLoadModule(ORBIS_SYSMODULE_FREETYPE_OL);
     if (freetypeResult < 0) {
-        std::printf("Horizon FreeType module load failed: 0x%x\\n",
+        std::printf("Horizon FreeType module load failed: 0x%x\n",
                     static_cast<unsigned int>(freetypeResult));
         SDL_Quit();
         return 4;
