@@ -6,6 +6,7 @@
 #include <cstring>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <cerrno>
 #include <string>
 
 namespace {
@@ -66,6 +67,77 @@ bool searchDirectory(const std::string& path, int depth, int& visited) {
     }
     closedir(dir);
     return false;
+}
+
+
+constexpr const char* INSTALL_PATH = "/data/horizon/.minecraft";
+
+bool ensureDirectory(const std::string& path) {
+    if (isDirectory(path)) return true;
+    if (mkdir(path.c_str(), 0777) == 0) return true;
+    return errno == EEXIST && isDirectory(path);
+}
+
+bool copyFileSafe(const std::string& source, const std::string& destination) {
+    FILE* in = std::fopen(source.c_str(), "rb");
+    if (!in) return false;
+    FILE* out = std::fopen(destination.c_str(), "wb");
+    if (!out) { std::fclose(in); return false; }
+    char buffer[64 * 1024];
+    bool ok = true;
+    for (;;) {
+        size_t n = std::fread(buffer, 1, sizeof(buffer), in);
+        if (n && std::fwrite(buffer, 1, n, out) != n) { ok = false; break; }
+        if (n < sizeof(buffer)) {
+            if (std::ferror(in)) ok = false;
+            break;
+        }
+    }
+    if (std::fclose(in) != 0) ok = false;
+    if (std::fclose(out) != 0) ok = false;
+    return ok;
+}
+
+bool copyTreeSafe(const std::string& source, const std::string& destination,
+                  int depth, int& visited) {
+    if (depth < 0 || visited >= 100000) return false;
+    struct stat stRoot {};
+    if (lstat(source.c_str(), &stRoot) != 0 || !S_ISDIR(stRoot.st_mode)) return false;
+    if (!ensureDirectory(destination)) return false;
+    DIR* dir = opendir(source.c_str());
+    if (!dir) return false;
+    bool ok = true;
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(dir)) != nullptr) {
+        if (!std::strcmp(entry->d_name, ".") || !std::strcmp(entry->d_name, "..")) continue;
+        if (++visited > 100000) { ok = false; break; }
+        std::string from = source + "/" + entry->d_name;
+        std::string to = destination + "/" + entry->d_name;
+        struct stat st {};
+        if (lstat(from.c_str(), &st) != 0) { ok = false; break; }
+        if (S_ISDIR(st.st_mode)) {
+            if (!copyTreeSafe(from, to, depth - 1, visited)) { ok = false; break; }
+        } else if (S_ISREG(st.st_mode)) {
+            if (!copyFileSafe(from, to)) { ok = false; break; }
+        } else { ok = false; break; }
+    }
+    closedir(dir);
+    return ok;
+}
+
+bool importDetectedFolder() {
+    if (!importFound || importPath[0] == '\0') {
+        std::snprintf(importStatus, sizeof(importStatus), "SCAN FOR A MINECRAFT FOLDER FIRST");
+        return false;
+    }
+    std::snprintf(importStatus, sizeof(importStatus), "COPYING MINECRAFT DATA...");
+    int visited = 0;
+    if (!copyTreeSafe(importPath, INSTALL_PATH, 16, visited)) {
+        std::snprintf(importStatus, sizeof(importStatus), "COPY FAILED - CHECK SPACE AND PERMISSIONS");
+        return false;
+    }
+    std::snprintf(importStatus, sizeof(importStatus), "IMPORT COMPLETE - PLAY RUNTIME PENDING");
+    return true;
 }
 
 void scanForMinecraft() {
@@ -142,8 +214,14 @@ void change(int delta) {
 }
 void confirm() {
     if (screen == Screen::Home) {
-        if (selected == 1) { screen = Screen::Import; scanForMinecraft(); }
-        else if (selected == 2) screen = Screen::Settings;
+        if (selected == 0) {
+            std::snprintf(importStatus, sizeof(importStatus), "RUNTIME NOT AVAILABLE FOR ORBIS");
+        } else if (selected == 1) {
+            screen = Screen::Import;
+            scanForMinecraft();
+        } else if (selected == 2) screen = Screen::Settings;
+    } else if (screen == Screen::Import) {
+        importDetectedFolder();
     }
 }
 void back() { screen = Screen::Home; selected = 0; }
@@ -178,11 +256,12 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,84,205,"IMPORT MINECRAFT DATA",3,{235,242,255,255});
         fill(r,80,280,1120,250,{20,28,42,255});
         text(r,120,325,"USB ZIP IMPORT",3,{74,190,255,255});
-        text(r,120,390,"NEXT: CONNECT THE ZIP IMPORTER TO THIS SCREEN",2,{235,242,255,255});
+        text(r,120,390,"PRESS CROSS TO COPY THE DETECTED FOLDER",2,{235,242,255,255});
         text(r,120,445,"REQUIRED: ASSETS  LIBRARIES  VERSIONS",2,{150,174,198,255});
         text(r,120,485,importStatus,2,importFound?SDL_Color{100,220,160,255}:SDL_Color{255,197,95,255});
-        if (importFound) text(r,120,525,"FOLDER DETECTED - IMPORT EXTRACTION NOT READY",1,{150,174,198,255});
-        text(r,84,650,"CIRCLE OR ESC  BACK",2,{130,154,180,255});
+        if (importFound) text(r,120,525,"SOURCE FOUND - DESTINATION /DATA/HORIZON/.MINECRAFT",1,{150,174,198,255});
+        text(r,84,590,importStatus,1,{255,197,95,255});
+        text(r,84,650,"CROSS COPY FOLDER  CIRCLE BACK",2,{130,154,180,255});
     } else {
         text(r,84,205,"SETTINGS",3,{235,242,255,255});
         fill(r,80,280,1120,250,{20,28,42,255});
