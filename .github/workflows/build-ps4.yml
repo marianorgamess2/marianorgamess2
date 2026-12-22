@@ -60,12 +60,12 @@ jobs:
           source ./env.sh
           export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
           mkdir -p "$GITHUB_WORKSPACE/out"
-          ./scripts/ps4/make-pkg.sh \
+          "$GITHUB_WORKSPACE/orbis-sdk-v1/scripts/ps4/make-pkg.sh" \
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
             --title "Horizon Boot Test" \
-            --sdk "$PWD"
+            --sdk "$OO_PS4_TOOLCHAIN"
           test -s "$GITHUB_WORKSPACE/out/HZON00001.pkg"
 
       - name: Upload test package
