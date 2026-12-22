@@ -43,3 +43,12 @@ El candidato de JVM es OpenJDK 25 para Orbis de CyreneLauncher; falta auditarlo,
 En GitHub: **Actions → Build Horizon Launcher 1.10 PS4 → Run workflow**. Descarga el artefacto `horizon-launcher-1.10-ps4` cuando termine correctamente.
 
 El workflow verifica el formato SELF y el empaquetado del PKG. Un build verde confirma que pasó la compilación y las comprobaciones automáticas; no demuestra por sí solo que el PKG arranque en una PS4 real. La prueba de hardware sigue siendo necesaria.
+
+
+## Horizon 1.15 — Java 25 loader diagnostics
+
+Version 1.15 adds a PS4-side trace at `/data/horizon/logs/jvm-loader.log` and enables the Orbis OpenJDK native-loader trace at `/data/horizon/logs/orbis-jvm-native.log` when the JVM PRX exports `orbis_set_debug_log`. The trace records the full `libjvm.prx` path, file size and ELF magic, the raw `sceKernelLoadStartModule` handle and start result, runtime configuration, and initializer results.
+
+The build also checks the Java runtime's `build-provenance.json`: its `libc.a` SHA-256 must match the exact Orbis toolchain used for Horizon, and the runtime's packaged file inventory must match its provenance. A mismatch stops packaging rather than shipping a JVM with an unverified ABI.
+
+**Important:** a successful CI build only validates compilation, package contents and provenance. It does not prove that the JVM loads on a physical PS4. The next hardware test must press PLAY once and inspect both logs if loading still fails. Minecraft client startup remains a separate milestone after the JVM smoke test succeeds.
