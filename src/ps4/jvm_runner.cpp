@@ -92,10 +92,10 @@ bool loadJdkModules(char* message, std::size_t size, int32_t& jvmHandle) {
     }
     if (!configureAndInitialize(jvmHandle, "libjvm", message, size)) return false;
 
-    const std::string listPath = std::string(JAVA_HOME) + "/lib/orbis-modules.list";
+    const std::string listPath = std::string(JAVA_HOME) + "/lib/orbis-native-modules.list";
     FILE* list = std::fopen(listPath.c_str(), "rb");
     if (!list) {
-        report(message, size, "JNI: cannot open lib/orbis-modules.list");
+        report(message, size, "JNI: cannot open lib/orbis-native-modules.list");
         return false;
     }
     char name[128];
@@ -137,7 +137,7 @@ bool loadJdkModules(char* message, std::size_t size, int32_t& jvmHandle) {
 bool runJava25JniSmokeTest(char* message, std::size_t messageSize) {
     if (!directoryExists(JAVA_HOME) || !fileExists(BOOTSTRAP_JAR) ||
         !fileExists((std::string(JAVA_HOME) + "/lib/modules").c_str()) ||
-        !fileExists((std::string(JAVA_HOME) + "/lib/orbis-modules.list").c_str())) {
+        !fileExists((std::string(JAVA_HOME) + "/lib/orbis-native-modules.list").c_str())) {
         report(message, messageSize, "JNI: Java 25 runtime or bootstrap JAR is missing");
         return false;
     }
