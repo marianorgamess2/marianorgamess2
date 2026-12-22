@@ -1,0 +1,64 @@
+name: Build PS4 test PKG
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-ps4.yml"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Orbis hello package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld cmake ninja-build python3
+
+      - name: Download pinned Orbis SDK bundle
+        run: |
+          curl -fL --retry 3 \
+            "https://github.com/orbis-ports/orbis-porting-kit/releases/download/orbis-sdk-v1/orbis-sdk-v1.tar.gz" \
+            -o orbis-sdk-v1.tar.gz
+          echo "f4f079a4df334b46a76996f895283904283d6a006f97102aafaa53d4ecfc9622  orbis-sdk-v1.tar.gz" | sha256sum -c -
+
+      - name: Build SDK hello example
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf orbis-sdk-v1.tar.gz
+          cd orbis-sdk-v1
+          source ./env.sh
+          cmake -S examples/hello -B "$GITHUB_WORKSPACE/build-hello" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/toolchain/orbis-sdk.cmake"
+          cmake --build "$GITHUB_WORKSPACE/build-hello" --parallel 2
+          test -s "$GITHUB_WORKSPACE/build-hello/eboot.bin"
+
+      - name: Package PS4 test application
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          ./orbis-sdk-v1/scripts/ps4/make-pkg.sh \
+            --eboot "$GITHUB_WORKSPACE/build-hello/eboot.bin" \
+            --out-dir "$GITHUB_WORKSPACE/out" \
+            --title-id TMPS10099 \
+            --title "Horizon Boot Test"
+          find "$GITHUB_WORKSPACE/out" -maxdepth 2 -type f -name "*.pkg" -print -quit | grep -q .
+
+      - name: Upload PKG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-ps4-test-pkg
+          path: out/*.pkg
+          if-no-files-found: error
+          retention-days: 14
