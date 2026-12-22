@@ -65,7 +65,9 @@ jobs:
           file "$GITHUB_WORKSPACE/build-ui-test/eboot.bin"
 
       - name: Generate PS4 application icon
-        run: python3 "$GITHUB_WORKSPACE/scripts/make_icon.py"
+        run: |
+          python3 "$GITHUB_WORKSPACE/scripts/make_icon.py"
+          cp "$GITHUB_WORKSPACE/out/icon0.png" "$GITHUB_WORKSPACE/out-ui-test/icon0.png"
 
       - name: Prepare OpenSSL 1.1 for legacy PKG tool
         shell: bash
