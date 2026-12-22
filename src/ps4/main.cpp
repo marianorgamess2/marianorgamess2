@@ -136,6 +136,10 @@ bool importDetectedFolder() {
         std::snprintf(importStatus, sizeof(importStatus), "SCAN FOR A MINECRAFT FOLDER FIRST");
         return false;
     }
+    if (std::strcmp(importPath, INSTALL_PATH) == 0) {
+        std::snprintf(importStatus, sizeof(importStatus), "MINECRAFT DATA ALREADY INSTALLED");
+        return true;
+    }
     std::snprintf(importStatus, sizeof(importStatus), "COPYING MINECRAFT DATA...");
     int visited = 0;
     if (!ensureDirectory("/data/horizon")) {
