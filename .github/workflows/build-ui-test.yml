@@ -1,0 +1,140 @@
+name: Build Launcher UI TEST PS4
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "horizon-v1.16-ui-test-only"
+    paths:
+      - ".github/workflows/build-ui-test.yml"
+      - "src/ps4/**"
+      - "scripts/make_icon.py"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ui-test:
+    name: Build standalone UI-only PKG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout UI preview branch
+        uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm-18 cmake ninja-build python3 curl dpkg-dev file
+
+      - name: Download and verify Orbis SDK bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            "https://github.com/orbis-ports/orbis-porting-kit/releases/download/orbis-sdk-v1/orbis-sdk-v1.tar.gz" \
+            -o orbis-sdk-v1.tar.gz
+          echo "f4f079a4df334b46a76996f895283904283d6a006f97102aafaa53d4ecfc9622  orbis-sdk-v1.tar.gz" | sha256sum -c -
+          tar -xzf orbis-sdk-v1.tar.gz
+          test -d orbis-sdk-v1
+
+      - name: Cross-compile UI without Java or JNI
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd orbis-sdk-v1
+          source ./env.sh
+          export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
+          cmake -S "$GITHUB_WORKSPACE/src/ps4" \
+            -B "$GITHUB_WORKSPACE/build-ui-test" \
+            -G Ninja \
+            -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
+            -DCMAKE_AR="$(command -v llvm-ar)" \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/toolchain/orbis-sdk.cmake" \
+            -DHORIZON_UI_ONLY=ON
+          cmake --build "$GITHUB_WORKSPACE/build-ui-test" --parallel 2
+          test -s "$GITHUB_WORKSPACE/build-ui-test/eboot.bin"
+          python3 - "$GITHUB_WORKSPACE/build-ui-test/eboot.bin" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          data = p.read_bytes()
+          if len(data) < 4 or data[:4] != bytes.fromhex("4f153d1d"):
+              raise SystemExit("UI test eboot.bin does not have expected Orbis SELF magic")
+          print(f"UI-only SELF check passed: {len(data)} bytes")
+          PY
+          file "$GITHUB_WORKSPACE/build-ui-test/eboot.bin"
+
+      - name: Generate PS4 application icon
+        run: python3 "$GITHUB_WORKSPACE/scripts/make_icon.py"
+
+      - name: Prepare OpenSSL 1.1 for legacy PKG tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openssl11"
+          curl -fL --retry 3 \
+            "https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb" \
+            -o "$RUNNER_TEMP/libssl1.1.deb"
+          dpkg-deb -x "$RUNNER_TEMP/libssl1.1.deb" "$RUNNER_TEMP/openssl11"
+          LIBDIR="$RUNNER_TEMP/openssl11/usr/lib/x86_64-linux-gnu"
+          test -s "$LIBDIR/libssl.so.1.1"
+          test -s "$LIBDIR/libcrypto.so.1.1"
+          echo "PS4_PKGTOOL_OPENSSL_LIB=$LIBDIR" >> "$GITHUB_ENV"
+
+      - name: Build OpenOrbis runtime stub modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/orbis-sdk-v1"
+          source ./env.sh
+          export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
+          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git "$RUNNER_TEMP/openorbis-source"
+          for module in libc libSceFios2; do
+            make -C "$RUNNER_TEMP/openorbis-source/src/modules/$module"
+            test -s "$RUNNER_TEMP/openorbis-source/src/modules/$module/$module.prx"
+          done
+
+      - name: Package Launcher UI TEST
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/orbis-sdk-v1"
+          source ./env.sh
+          export PATH="/usr/lib/llvm-18/bin:$OO_PS4_TOOLCHAIN/bin/linux:/usr/bin:/bin:$PATH"
+          mkdir -p "$GITHUB_WORKSPACE/out-ui-test"
+          PKG_SCRIPT="$(find "$GITHUB_WORKSPACE/orbis-sdk-v1" -path "*/scripts/ps4/make-pkg.sh" -print -quit)"
+          test -n "$PKG_SCRIPT"
+          PKG_EXTRAS=()
+          for module in libc libSceFios2; do
+            candidate="$RUNNER_TEMP/openorbis-source/src/modules/$module/$module.prx"
+            test -s "$candidate"
+            PKG_EXTRAS+=(--extra "$candidate:sce_module/$module.prx")
+          done
+          "$PKG_SCRIPT" \
+            --eboot "$GITHUB_WORKSPACE/build-ui-test/eboot.bin" \
+            --out-dir "$GITHUB_WORKSPACE/out-ui-test" \
+            --title-id HZON00002 \
+            --title "Launcher UI TEST" \
+            --version 00.01 \
+            --content-label HORIZONUITEST \
+            --icon "$GITHUB_WORKSPACE/out-ui-test/icon0.png" \
+            --sdk "$OO_PS4_TOOLCHAIN" \
+            "${PKG_EXTRAS[@]}"
+          PKG="$GITHUB_WORKSPACE/out-ui-test/IV0000-HZON00002_00-HORIZONUITEST0.pkg"
+          test -s "$PKG"
+          test -s "$GITHUB_WORKSPACE/out-ui-test/pkg-stage/sce_sys/param.sfo"
+          test -s "$GITHUB_WORKSPACE/out-ui-test/pkg-stage/sce_sys/icon0.png"
+          # UI-only package must not contain any Java runtime or Minecraft bootstrap.
+          if find "$GITHUB_WORKSPACE/out-ui-test/pkg-stage" -iname '*libjvm*' -o -iname 'bootstrap.jar' | grep -q .; then
+            echo "Unexpected Java/JNI payload in UI-only PKG"
+            exit 1
+          fi
+          ls -lh "$PKG"
+
+      - name: Upload Launcher UI TEST PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-ui-test-ps4
+          path: out-ui-test/IV0000-HZON00002_00-HORIZONUITEST0.pkg
+          if-no-files-found: error
+          retention-days: 14
