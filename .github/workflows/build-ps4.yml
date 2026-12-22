@@ -1,4 +1,4 @@
-name: Build Horizon Launcher 1.04 PS4 (firmware compatibility)
+name: Build Horizon Launcher 1.05 PS4 (firmware compatibility)
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Cross-compile, inspect and package Horizon 1.04
+    name: Cross-compile, inspect and package Horizon 1.05
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -89,15 +89,31 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out"
           PKG_SCRIPT="$(find "$GITHUB_WORKSPACE/orbis-sdk-v1" -path "*/scripts/ps4/make-pkg.sh" -print -quit)"
           test -n "$PKG_SCRIPT"
+          # Some OpenOrbis distributions place the two runtime stub PRXs in
+          # src/modules; the sample tree also carries copies under samples/piglet.
+          # The packager only checks src/modules, so pass the sample copies explicitly
+          # when that is the only location available.
+          PKG_EXTRAS=()
+          for module in libc libSceFios2; do
+            if [[ -f "$OO_PS4_TOOLCHAIN/src/modules/$module.prx" ]]; then
+              echo "Runtime module available in src/modules: $module.prx"
+            elif [[ -f "$OO_PS4_TOOLCHAIN/samples/piglet/sce_module/$module.prx" ]]; then
+              echo "Including runtime module from SDL/Piglet sample: $module.prx"
+              PKG_EXTRAS+=(--extra "$OO_PS4_TOOLCHAIN/samples/piglet/sce_module/$module.prx:sce_module/$module.prx")
+            else
+              echo "Runtime module not present in SDK bundle: $module.prx"
+            fi
+          done
           "$PKG_SCRIPT" \
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
-            --title "Horizon Launcher 1.04" \
-            --version 01.04 \
+            --title "Horizon Launcher 1.05" \
+            --version 01.05 \
             --content-label HORIZONLAUNCHER \
             --icon "$GITHUB_WORKSPACE/out/icon0.png" \
-            --sdk "$OO_PS4_TOOLCHAIN"
+            --sdk "$OO_PS4_TOOLCHAIN" \
+            "${PKG_EXTRAS[@]}"
           PKG="$GITHUB_WORKSPACE/out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg"
           test -s "$PKG"
           test -L "$GITHUB_WORKSPACE/out/HZON00001.pkg"
@@ -113,7 +129,7 @@ jobs:
       - name: Upload Horizon 1.04 graphical PKG
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-launcher-1.04-ps4
+          name: horizon-launcher-1.05-ps4
           path: out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg
           if-no-files-found: error
           retention-days: 14
