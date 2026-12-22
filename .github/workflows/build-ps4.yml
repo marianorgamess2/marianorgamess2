@@ -42,7 +42,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/out/java-bootstrap/classes"
           javac --release 17 -d "$GITHUB_WORKSPACE/out/java-bootstrap/classes" \
-            "$GITHUB_WORKSPACE/src/bootstrap/HorizonBootstrap.java"
+            "$GITHUB_WORKSPACE/src/bootstrap/HorizonBootstrap.java" \
+            "$GITHUB_WORKSPACE/src/bootstrap/NativeInput.java"
           jar --create --file "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar" \
             -C "$GITHUB_WORKSPACE/out/java-bootstrap/classes" .
           jar --list --file "$GITHUB_WORKSPACE/out/java-bootstrap/bootstrap.jar"
