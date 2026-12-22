@@ -109,7 +109,7 @@ int32_t loadModule(const std::string& path) {
     const bool exists = stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
     unsigned char magic[4] {};
     FILE* probe = std::fopen(path.c_str(), "rb");
-    const std::size_t magicBytes = probe ? std::fread(magic, 1, sizeof(magic), probe) : 0;
+    if (probe) std::fread(magic, 1, sizeof(magic), probe);
     if (probe) std::fclose(probe);
     logLine("LOAD_REQUEST path=%s exists=%d size=%lld magic=%02x%02x%02x%02x",
             path.c_str(), exists ? 1 : 0,
