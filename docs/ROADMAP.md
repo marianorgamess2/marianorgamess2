@@ -19,7 +19,6 @@
 - [x] Buscar `.minecraft` y `minecraftps4` en `/data/pkg`, `/data` y montajes USB.
 - [x] Validar `assets`, `libraries` y `versions`.
 - [x] Copiar carpetas y rechazar symlinks/archivos especiales.
-- [x] Comprobar la copia al terminar.
 - [ ] Hacer importación transaccional con staging, rollback y comprobación de espacio libre.
 - [ ] Integrar el importador ZIP Rust en el ejecutable Orbis.
 - [ ] Persistir y editar la ruta desde Ajustes en PS4.
@@ -32,20 +31,21 @@
 - [ ] Ejecutar pruebas del core integrado en hardware.
 
 ## Fase 4 — ejecución de Minecraft
-- [ ] Identificar un runtime/cliente que pueda ejecutarse legal y técnicamente en Orbis.
-- [ ] Resolver renderizado, audio, entrada, memoria, archivos y red.
+- [ ] Resolver renderizado, audio, entrada, memoria, archivos y red para Minecraft Java 26.3.
 - [ ] Implementar el lanzamiento real.
-- [ ] No habilitar PLAY hasta superar pruebas de arranque reales.
+- [ ] No habilitar PLAY hasta superar pruebas reales de arranque en hardware.
+
+## Fase 5 — runtime Java para Orbis: Minecraft 26.3
+- [x] Confirmar Java 25 como requisito de 26.3.
+- [x] Confirmar el cambio de GLFW a SDL3 en 26.3.
+- [x] Fijar el artefacto candidato OpenJDK 25 Orbis y su SHA-256 en `runtime/runtime.lock.json`.
+- [ ] R0: integrar runner JNI y ejecutar HelloWorld Java 25 en PS4 real.
+- [ ] R1: validar SDL3, gráficos, entrada y audio en PS4.
+- [ ] R2: resolver bibliotecas y ejecutar el cliente vanilla 26.3.
+- [ ] R3: integrar el runner en Horizon y habilitar PLAY tras pruebas reales.
+
+Detalle técnico y criterios de salida: [docs/RUNTIME.md](RUNTIME.md).
 
 ## Nota de arquitectura
 
-La lógica compartida del launcher/importador está en Rust. El frontend PS4 actual es C++/SDL2 y todavía no enlaza el crate Rust. Minecraft Java Edition requiere su propio runtime compatible; escribir el launcher en Rust no convierte Java en Rust ni resuelve por sí solo la ejecución en Orbis.
-
-
-## Fase 5 — runtime Java para Orbis
-- [ ] R0: ejecutar HelloWorld con OpenJDK Orbis mediante JNI runner.
-- [ ] R1: validar gráficos, entrada y perfil LWJGL 3.2.2.
-- [ ] R2: ejecutar Minecraft 1.18.2 como primera versión candidata.
-- [ ] R3: integrar runner en Horizon y habilitar PLAY solo tras pruebas reales.
-
-Detalle técnico y criterios de salida: [docs/RUNTIME.md](RUNTIME.md).
+Rust seguirá siendo el núcleo de gestión de Horizon. El frontend PS4 actual es C++/SDL2 y todavía no enlaza el crate Rust. Minecraft Java Edition requiere su propio runtime compatible; Rust no convierte el cliente Java en código Rust ni reemplaza la JVM.
