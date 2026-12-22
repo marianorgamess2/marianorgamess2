@@ -1,4 +1,4 @@
-name: Build Horizon Launcher 1.10 PS4 (firmware compatibility)
+name: Build Horizon Launcher 1.15 PS4 (JVM loader diagnostics)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    name: Cross-compile, inspect and package Horizon 1.10
+    name: Cross-compile, inspect and package Horizon 1.15
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -120,6 +120,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "$GITHUB_WORKSPACE/orbis-sdk-v1"
+          source ./env.sh
+          cd "$GITHUB_WORKSPACE"
           ARCHIVE="$RUNNER_TEMP/jre25-orbis-x86_64.tar.xz"
           EXTRACT="$RUNNER_TEMP/java25-extract"
           BASE="https://github.com/CyreneLauncher/orbis-openjdk/releases/download/download"
@@ -136,6 +139,39 @@ jobs:
           RUNTIME_ROOT="${JVM_FILE%/lib/server/libjvm.prx}"
           test -s "$RUNTIME_ROOT/lib/modules"
           test -s "$RUNTIME_ROOT/lib/orbis-modules.list"
+          # The Orbis JDK PRXs must use the exact libc ABI used by this launcher toolchain.
+          # Also verify the runtime's own per-file inventory before adding Horizon metadata.
+          python3 - "$RUNTIME_ROOT" "$OO_PS4_TOOLCHAIN/lib/libc.a" <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1]).resolve()
+          libc = pathlib.Path(sys.argv[2])
+          if not libc.is_file():
+              raise SystemExit(f"Orbis toolchain libc.a missing: {libc}")
+          report_path = root / "build-provenance.json"
+          if not report_path.is_file():
+              raise SystemExit("Java runtime build-provenance.json missing")
+          report = json.loads(report_path.read_text())
+          def sha(path):
+              h = hashlib.sha256()
+              with path.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          actual_libc = sha(libc)
+          expected_libc = report.get("libc_sha256")
+          if actual_libc != expected_libc:
+              raise SystemExit(
+                  "Java 25 runtime ABI mismatch: runtime libc_sha256="
+                  f"{expected_libc}, launcher toolchain libc_sha256={actual_libc}"
+              )
+          actual = {}
+          for path in sorted(root.rglob("*")):
+              if path.is_file() and path != report_path:
+                  actual[path.relative_to(root).as_posix()] = sha(path)
+          if actual != report.get("output_files"):
+              raise SystemExit("Java 25 runtime file inventory does not match build-provenance.json")
+          print(f"Java 25 ABI provenance and {len(actual)} runtime file hashes verified")
+          PY
           # Reject escaping or directory symlinks; file symlinks are packaged as regular files.
           python3 - "$RUNTIME_ROOT" <<'PY'
           import os, sys
@@ -269,7 +305,7 @@ jobs:
           echo "HORIZON_GRAPHICS_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Orbis graphics release assets verified and staged"
 
-      - name: Build Horizon 1.10 PKG
+      - name: Build Horizon 1.15 PKG
         shell: bash
         run: |
           set -euo pipefail
@@ -323,8 +359,8 @@ jobs:
             --eboot "$GITHUB_WORKSPACE/build-ps4/eboot.bin" \
             --out-dir "$GITHUB_WORKSPACE/out" \
             --title-id HZON00001 \
-            --title "Horizon Launcher 1.10" \
-            --version 01.10 \
+            --title "Horizon Launcher 1.15" \
+            --version 01.15 \
             --content-label HORIZONLAUNCHER \
             --icon "$GITHUB_WORKSPACE/out/icon0.png" \
             --sdk "$OO_PS4_TOOLCHAIN" \
@@ -348,10 +384,10 @@ jobs:
           echo "PKG metadata and icon checks passed"
           ls -lh "$PKG"
 
-      - name: Upload Horizon 1.10 graphical PKG
+      - name: Upload Horizon 1.15 graphical PKG
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-launcher-1.10-ps4
+          name: horizon-launcher-1.15-ps4
           path: out/IV0000-HZON00001_00-HORIZONLAUNCHER0.pkg
           if-no-files-found: error
           retention-days: 14
