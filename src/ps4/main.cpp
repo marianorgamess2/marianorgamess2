@@ -118,7 +118,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
 
 int main(int, char**) {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) != 0) {
         std::printf("Horizon SDL init failed: %s\n", SDL_GetError());
         return 1;
     }
