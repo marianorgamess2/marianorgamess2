@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "target": {
+    "minecraft_java": "26.3",
+    "java_major": 25,
+    "architecture": "x86_64",
+    "platform": "Orbis/PS4"
+  },
+  "runtime": {
+    "component": "CyreneLauncher/orbis-openjdk",
+    "release_tag": "download",
+    "source_commit": "82edc43c2020f675d44d133d6f27f5d28e675be9",
+    "asset": "jre25-orbis-x86_64.tar.xz",
+    "url": "https://github.com/CyreneLauncher/orbis-openjdk/releases/download/download/jre25-orbis-x86_64.tar.xz",
+    "size_bytes": 25953632,
+    "sha256": "e677fef4cc0f6ddf91e775e2a8e2b2085b7eb0d43f4c5d9edfdcbccba2457032",
+    "status": "candidate-not-yet-integrated"
+  },
+  "graphics_backend": {
+    "minecraft_window_input": "SDL3",
+    "orbis_port_candidate": "CyreneLauncher/sdl-orbis",
+    "status": "compatibility-not-yet-proven"
+  },
+  "policy": {
+    "verify_sha256_before_extract": true,
+    "keep_upstream_license_and_provenance": true,
+    "enable_play_before_ps4_hardware_acceptance": false
+  }
+}
