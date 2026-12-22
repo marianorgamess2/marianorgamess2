@@ -325,6 +325,12 @@ void activateAt(int x,int y) {
         if(tab>=0&&tab<5)setScreen(sections[tab]);
         return;
     }
+    if(screen==Screen::Home&&y>=120&&y<155&&x>=292&&x<1050){
+        const int tab=(x-292)/150;
+        const Screen sections[]={Screen::Home,Screen::Packs,Screen::Worlds,Screen::Multiplayer,Screen::Packs};
+        if(tab>=0&&tab<5)setScreen(sections[tab]);
+        return;
+    }
     if(x<270&&y>=430&&y<515){
         std::snprintf(importStatus,sizeof(importStatus),"PROFILE SETUP IS NOT CONNECTED - NO FAKE LOGIN");
         return;
@@ -388,8 +394,14 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     text(r,48,620,"HORIZON 1.16",1,{161,130,218,255});
     const int X=292;
     if(screen==Screen::Home){
-        text(r,X,145,"WELCOME BACK",2,{185,161,221,255});text(r,X,181,"YOUR MINECRAFT",4,{246,241,255,255});
-        text(r,X,220,"ADVENTURE STARTS HERE",2,{169,145,207,255});
+        const char* subTabs[]={"OVERVIEW","MODS","WORLDS","MULTI","PACKS"};
+        for(int i=0;i<5;++i){
+            const int sx=X+i*150;
+            fill(r,sx,124,132,25,i==0?SDL_Color{48,32,76,255}:SDL_Color{22,19,38,255});
+            text(r,sx+10,133,subTabs[i],1,i==0?SDL_Color{237,220,255,255}:SDL_Color{139,128,163,255});
+        }
+        text(r,X,170,"WELCOME BACK",2,{185,161,221,255});text(r,X,204,"YOUR MINECRAFT",4,{246,241,255,255});
+        text(r,X,240,"ADVENTURE STARTS HERE",2,{169,145,207,255});
         fill(r,X,265,590,300,{28,23,48,255});fill(r,X,265,590,4,{151,91,255,255});
         text(r,X+28,292,"JAVA EDITION",2,{181,153,229,255});text(r,X+28,335,"MINECRAFT 26.3",3,{246,241,255,255});
         text(r,X+28,382,"LOCAL INSTANCE / JAVA 25",1,{162,146,189,255});
@@ -401,8 +413,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
         text(r,922,324,minecraft263FilesPresent()?"GAME FILES FOUND":"GAME FILES MISSING",1,minecraft263FilesPresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
         text(r,922,359,java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED",1,java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
-        fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"LATEST ACTIVITY",1,{181,153,229,255});
-        text(r,922,481,"HORIZON UI UPDATE",1,{233,226,247,255});text(r,922,510,"STATUS: DEVELOPMENT",1,{162,146,189,255});
+        fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"SCREENSHOTS",1,{181,153,229,255});
+        text(r,922,481,"NO CAPTURES AVAILABLE",1,{233,226,247,255});text(r,922,510,"WORLD GALLERY PENDING",1,{162,146,189,255});
         text(r,X,600,importStatus,1,{255,197,120,255});text(r,X,645,"UP DOWN SELECT  L R CHANGE SECTION",1,{139,128,163,255});
     }else if(screen==Screen::Worlds||screen==Screen::Multiplayer||screen==Screen::Packs){
         const char* heading=screen==Screen::Worlds?"WORLDS":(screen==Screen::Multiplayer?"MULTIPLAYER":"MODS AND PACKS");
