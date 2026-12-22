@@ -94,7 +94,7 @@ jobs:
             --version 01.01 \
             --content-label HORIZON101TEST \
             --sdk "$OO_PS4_TOOLCHAIN"
-          PKG="$GITHUB_WORKSPACE/out/IV0000-HZON00001_00-HORIZON101TEST.pkg"
+          PKG="$GITHUB_WORKSPACE/out/IV0000-HZON00001_00-HORIZON101TEST00.pkg"
           test -s "$PKG"
           test -L "$GITHUB_WORKSPACE/out/HZON00001.pkg"
           cmp -s "$PKG" "$GITHUB_WORKSPACE/out/HZON00001.pkg"
@@ -105,6 +105,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: horizon-launcher-1.01-ps4
-          path: out/IV0000-HZON00001_00-HORIZON101TEST.pkg
+          path: out/IV0000-HZON00001_00-HORIZON101TEST00.pkg
           if-no-files-found: error
           retention-days: 14
