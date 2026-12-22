@@ -8,7 +8,7 @@ Proyecto homebrew para PS4 14.02 + GoldHEN. El desarrollo y las compilaciones se
 - [x] Código de arranque Orbis con comprobaciones básicas.
 - [x] Verificación del encabezado SELF y del artefacto PKG en CI.
 - [ ] Instalación y ejecución confirmadas en PS4 14.02.
-- [ ] Interfaz gráfica del launcher.
+- [ ] Interfaz gráfica del launcher.\n- [x] Modelo de navegación (Inicio/Importar/Ajustes) y guardado versionado de la ruta seleccionada.
 - [ ] Importador ZIP de la carpeta .minecraft.
 - [ ] Guardado de la ubicación elegida.
 - [ ] Navegación con DualShock 4, teclado y mouse.
