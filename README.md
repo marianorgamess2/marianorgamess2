@@ -2,7 +2,7 @@
 
 Launcher homebrew para PS4 con GoldHEN. El desarrollo y las compilaciones se realizan en GitHub Actions para poder trabajar desde un celular.
 
-## Estado de la versión 1.09
+## Estado de la versión 1.10
 
 - [x] Interfaz nativa SDL2 para PS4.
 - [x] Búsqueda recursiva de carpetas `.minecraft` y `minecraftps4` en `/data/pkg`, `/data` y unidades USB montadas.
@@ -34,12 +34,12 @@ El core Rust tiene un importador ZIP seguro para el host, con límites de entrad
 
 ## Lo que todavía no funciona
 
-**PLAY no inicia Minecraft.** El launcher todavía no tiene un runtime/cliente Minecraft funcional integrado en Orbis. El objetivo de desarrollo es Minecraft Java Edition **26.3**, que requiere Java 25 y cambió su backend de ventana/entrada de GLFW a SDL3. Por eso no alcanza con reutilizar el perfil GLFW/LWJGL preparado para versiones antiguas.
+**PLAY todavía no inicia Minecraft.** En 1.10, PLAY comprueba los archivos `lib/server/libjvm.prx`, `lib/modules` y `lib/orbis-modules.list` en `/data/horizon/runtime25` y muestra un diagnóstico. El cargador JNI todavía no está integrado. El objetivo de desarrollo es Minecraft Java Edition **26.3**, que requiere Java 25 y cambió su backend de ventana/entrada de GLFW a SDL3. Por eso no alcanza con reutilizar el perfil GLFW/LWJGL preparado para versiones antiguas.
 
 El candidato de JVM es OpenJDK 25 para Orbis de CyreneLauncher; falta auditarlo, integrarlo y probarlo en consola. También falta validar SDL3, gráficos, audio, entrada, memoria y red. Consulta [docs/RUNTIME.md](docs/RUNTIME.md) para las etapas y el hash fijado.
 
 ## Compilar
 
-En GitHub: **Actions → Build Horizon Launcher 1.09 PS4 → Run workflow**. Descarga el artefacto `horizon-launcher-1.09-ps4` cuando termine correctamente.
+En GitHub: **Actions → Build Horizon Launcher 1.10 PS4 → Run workflow**. Descarga el artefacto `horizon-launcher-1.10-ps4` cuando termine correctamente.
 
 El workflow verifica el formato SELF y el empaquetado del PKG. Un build verde confirma que pasó la compilación y las comprobaciones automáticas; no demuestra por sí solo que el PKG arranque en una PS4 real. La prueba de hardware sigue siendo necesaria.
