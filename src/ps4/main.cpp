@@ -631,11 +631,11 @@ void render(SDL_Renderer* r, SDL_Window* window) {
     }
     fill(r,28,112,1224,2,{56,42,82,255});
     // Persistent profile and instance sidebar.
-    fill(r,28,132,235,550,{19,17,36,255});
+    roundedFill(r,28,132,235,550,22,{42,22,82,205});
     text(r,48,155,"PROFILES",2,{183,155,226,255});
     for(int i=0;i<localProfileCount;++i){
         const int py=185+i*55;const bool active=i==activeLocalProfile;
-        fill(r,46,py,198,45,active?SDL_Color{48,32,76,255}:SDL_Color{29,26,49,255});
+        roundedFill(r,46,py,198,45,12,active?SDL_Color{111,76,164,225}:SDL_Color{52,34,88,190});
         if(active)fill(r,46,py,4,45,{173,113,255,255});
         text(r,60,py+17,localProfiles[i],1,{246,240,255,255});
     }
@@ -657,18 +657,18 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         }
         text(r,X,170,"WELCOME BACK",2,{185,161,221,255});text(r,X,204,"YOUR MINECRAFT",4,{246,241,255,255});
         text(r,X,240,"ADVENTURE STARTS HERE",2,{169,145,207,255});
-        fill(r,X,265,590,300,{28,23,48,255});fill(r,X,265,590,4,{151,91,255,255});
+        roundedFill(r,X,265,590,300,24,{57,35,91,205});roundedFill(r,X,265,590,4,2,{213,170,255,245});
         text(r,X+28,292,"JAVA EDITION",2,{181,153,229,255});text(r,X+28,335,"MINECRAFT 26.3",3,{246,241,255,255});
         text(r,X+28,382,UI_ONLY_BUILD?"VISUAL PREVIEW - NO GAME BACKEND":"LOCAL INSTANCE / JAVA 25",1,{162,146,189,255});
         const char* actions[]={"PLAY","IMPORT GAME FILES","PROFILE OPTIONS"};
         for(int i=0;i<3;++i){int y=420+i*46;bool active=i==selected;
-            roundedFill(r,X+24,y,535,36,9,active?SDL_Color{89,51,135,255}:SDL_Color{39,31,61,255});
+            roundedFill(r,X+24,y,535,42,14,active?SDL_Color{184,139,238,235}:SDL_Color{79,54,119,190});
             text(r,X+44,y+12,actions[i],1,{246,240,255,255});}
         fill(r,X+24,static_cast<int>(selectionY),4,36,{205,151,255,255});
-        fill(r,900,265,290,142,{23,20,42,255});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
+        roundedFill(r,900,265,290,142,20,{48,29,79,195});text(r,922,289,"INSTANCE STATUS",1,{181,153,229,255});
         text(r,922,324,minecraft263FilesPresent()?"GAME FILES FOUND":"GAME FILES MISSING",1,minecraft263FilesPresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255});
         text(r,922,359,UI_ONLY_BUILD?"GAME BACKEND DISABLED":(java25RuntimePresent()?"JAVA 25 READY":"JAVA 25 NOT INSTALLED"),1,UI_ONLY_BUILD?SDL_Color{255,190,112,255}:(java25RuntimePresent()?SDL_Color{116,218,166,255}:SDL_Color{255,190,112,255}));
-        fill(r,900,423,290,142,{23,20,42,255});text(r,922,448,"CAPTURES / CHANGELOG",1,{181,153,229,255});
+        roundedFill(r,900,423,290,142,20,{48,29,79,195});text(r,922,448,"CAPTURES / CHANGELOG",1,{181,153,229,255});
         text(r,922,481,"NO CAPTURES AVAILABLE",1,{233,226,247,255});text(r,922,510,"1.16 REDESIGN IN PROGRESS",1,{162,146,189,255});
         text(r,X,600,importStatus,1,{255,197,120,255});text(r,X,645,"UP DOWN SELECT  L R CHANGE SECTION",1,{139,128,163,255});
     }else if(screen==Screen::Worlds||screen==Screen::Multiplayer||screen==Screen::Packs){
@@ -678,7 +678,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         const char* empty=screen==Screen::Worlds?"NO WORLDS INDEXED YET":(screen==Screen::Multiplayer?"NO SERVERS SAVED":"NO PACKS INDEXED");
         const char* detail=screen==Screen::Worlds?"WORLD DISCOVERY AND LAUNCH ARE NOT CONNECTED":(screen==Screen::Multiplayer?"SERVER AUTHENTICATION AND CONNECTION NOT WIRED":"MOD LOADING AND PACK INSTALLATION NOT CONNECTED");
         text(r,X,151,heading,3,{246,241,255,255});text(r,X,194,sub,1,{169,145,207,255});
-        fill(r,X,235,895,330,{25,21,44,255});text(r,X+28,270,card,2,{185,157,229,255});
+        roundedFill(r,X,235,895,330,22,{48,29,79,195});text(r,X+28,270,card,2,{185,157,229,255});
         if(contentItemCount==0) text(r,X+28,325,empty,2,{242,235,252,255});
         else for(int i=0;i<contentItemCount&&i<6;++i)
             text(r,X+28,320+i*34,contentItems[i],1,{242,235,252,255});
@@ -696,7 +696,7 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         fill(r,X,235,895,330,{25,21,44,255});
         const char* opts[]={"SCAN FOR MINECRAFT DATA",targetFps==60?"FRAME LIMIT: 60 FPS":"FRAME LIMIT: 30 FPS","RENAME ACTIVE PROFILE","BACK TO HOME"};
         for(int i=0;i<4;++i){int y=270+i*66;bool active=i==selected;
-            roundedFill(r,X+24,y,840,50,11,active?SDL_Color{67,42,99,255}:SDL_Color{35,29,55,255});
+            roundedFill(r,X+24,y,840,50,16,active?SDL_Color{184,139,238,235}:SDL_Color{79,54,119,190});
             text(r,X+46,y+20,opts[i],1,{242,235,252,255});}
         text(r,X+28,545,"FPS IS A FRAME CAP, NOT A PERFORMANCE GUARANTEE",1,{163,147,190,255});
         text(r,X,610,"SETTINGS",1,{255,197,120,255});
