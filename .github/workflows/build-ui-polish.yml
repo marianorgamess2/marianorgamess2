@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - "horizon-v1.17-ui-polish"
+      - "horizon-v1.18-reference-ui"
     paths:
       - ".github/workflows/build-ui-polish.yml"
       - "src/ps4/**"
