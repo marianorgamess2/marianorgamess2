@@ -401,6 +401,110 @@ void roundedFill(SDL_Renderer* r, int x, int y, int w, int h, int radius, SDL_Co
     }
 }
 
+void gradientRect(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color top, SDL_Color bottom) {
+    if (h <= 0) return;
+    for (int row = 0; row < h; ++row) {
+        const float t = h <= 1 ? 0.0f : float(row) / float(h - 1);
+        SDL_SetRenderDrawColor(r,
+            static_cast<Uint8>(top.r + (bottom.r - top.r) * t),
+            static_cast<Uint8>(top.g + (bottom.g - top.g) * t),
+            static_cast<Uint8>(top.b + (bottom.b - top.b) * t),
+            static_cast<Uint8>(top.a + (bottom.a - top.a) * t));
+        SDL_RenderDrawLine(r, x, y + row, x + w - 1, y + row);
+    }
+}
+
+void fillPolygon(SDL_Renderer* r, const SDL_Point* points, int count, SDL_Color color) {
+    if (!points || count < 3) return;
+    int minY = points[0].y, maxY = points[0].y;
+    for (int i = 1; i < count; ++i) {
+        minY = std::min(minY, points[i].y);
+        maxY = std::max(maxY, points[i].y);
+    }
+    SDL_SetRenderDrawColor(r, color.r, color.g, color.b, color.a);
+    for (int y = minY; y <= maxY; ++y) {
+        int intersections[32], n = 0;
+        for (int i = 0; i < count && n < 32; ++i) {
+            const SDL_Point a = points[i], b = points[(i + 1) % count];
+            if ((a.y <= y && b.y > y) || (b.y <= y && a.y > y)) {
+                const float t = float(y - a.y) / float(b.y - a.y);
+                intersections[n++] = static_cast<int>(a.x + t * (b.x - a.x));
+            }
+        }
+        std::sort(intersections, intersections + n);
+        for (int i = 0; i + 1 < n; i += 2)
+            SDL_RenderDrawLine(r, intersections[i], y, intersections[i + 1], y);
+    }
+}
+
+void renderReferenceBackground(SDL_Renderer* r, Uint32 now) {
+    // Native SDL2 recreation of the supplied launcher's sunset lake illustration.
+    gradientRect(r, 0, 0, W, H, {112, 82, 190, 255}, {255, 174, 151, 255});
+    gradientRect(r, 0, 0, W, 390, {126, 94, 207, 255}, {255, 177, 159, 90});
+
+    // Soft sun halo and sunset disc.
+    for (int radius = 230; radius >= 158; radius -= 8) {
+        const Uint8 alpha = static_cast<Uint8>(std::max(0, 8 + (230 - radius) / 2));
+        SDL_SetRenderDrawColor(r, 255, 211, 164, alpha);
+        for (int deg = 0; deg < 360; deg += 3) {
+            const float a = deg * 0.0174532925f;
+            const int x = 640 + static_cast<int>(std::cos(a) * radius);
+            const int y = 410 + static_cast<int>(std::sin(a) * radius);
+            SDL_RenderDrawPoint(r, x, y);
+        }
+    }
+    for (int radius = 158; radius > 0; --radius) {
+        const float t = 1.0f - float(radius) / 158.0f;
+        SDL_SetRenderDrawColor(r, 255, static_cast<Uint8>(239 - 35 * t),
+                               static_cast<Uint8>(194 - 42 * t), 255);
+        for (int y = 410 - radius; y <= 410 + radius; ++y) {
+            const int dx = static_cast<int>(std::sqrt(std::max(0.0f, float(radius * radius - (y - 410) * (y - 410)))));
+            SDL_RenderDrawLine(r, 640 - dx, y, 640 + dx, y);
+        }
+    }
+    SDL_SetRenderDrawColor(r, 255, 153, 157, 120);
+    for (int i = 0; i < 3; ++i) SDL_RenderDrawLine(r, 490, 405 + i * 14, 790, 405 + i * 14);
+
+    const SDL_Point farMountains[] = {
+        {-20,470},{42,400},{126,432},{233,330},{345,420},{460,372},
+        {575,445},{690,402},{810,340},{930,423},{1030,345},{1145,420},
+        {1225,380},{1300,430},{1300,520},{-20,520}
+    };
+    fillPolygon(r, farMountains, sizeof(farMountains)/sizeof(farMountains[0]), {198,151,214,255});
+    const SDL_Point nearMountains[] = {
+        {-20,500},{80,445},{180,490},{310,430},{430,500},{555,455},
+        {700,510},{835,455},{980,505},{1110,445},{1220,490},{1300,460},
+        {1300,555},{-20,555}
+    };
+    fillPolygon(r, nearMountains, sizeof(nearMountains)/sizeof(nearMountains[0]), {145,103,198,255});
+
+    gradientRect(r, 0, 500, W, H - 500, {255,174,153,255}, {76,49,146,255});
+    // Reflection ribbons in the lake.
+    for (int i = 0; i < 11; ++i) {
+        const int half = 75 + i * 22;
+        const int y = 510 + i * 18;
+        const int drift = static_cast<int>(std::sin((now * 0.00035f) + i * 0.7f) * 12.0f);
+        SDL_SetRenderDrawColor(r, 255, 220, 187, static_cast<Uint8>(120 - i * 7));
+        SDL_RenderDrawLine(r, 640 - half + drift, y, 640 + half + drift, y);
+        SDL_RenderDrawLine(r, 640 - half / 2 - drift, y + 4, 640 + half / 2 - drift, y + 4);
+    }
+
+    // Dark foreground hills frame the glass panels.
+    const SDL_Point leftHill[] = {{0,590},{0,535},{75,505},{160,530},{235,610},{300,720},{0,720}};
+    const SDL_Point rightHill[] = {{1280,720},{980,720},{1040,615},{1110,550},{1190,520},{1280,555}};
+    fillPolygon(r, leftHill, sizeof(leftHill)/sizeof(leftHill[0]), {48,25,104,245});
+    fillPolygon(r, rightHill, sizeof(rightHill)/sizeof(rightHill[0]), {48,25,104,245});
+
+    // Sparse stars and warm fireflies; deterministic positions avoid per-frame allocations.
+    for (int i = 0; i < 34; ++i) {
+        const int x = (i * 197 + 53) % W;
+        const int y = (i * 71 + 19) % 260;
+        const Uint8 a = static_cast<Uint8>(105 + ((i * 31 + (now / 90)) % 140));
+        SDL_SetRenderDrawColor(r, 255, 247, 255, a);
+        SDL_RenderDrawPoint(r, x, y);
+    }
+}
+
 void back();
 
 void change(int delta) {
@@ -513,7 +617,8 @@ void render(SDL_Renderer* r, SDL_Window* window) {
         text(r,W/2-110,H/2+48,"MINECRAFT FOR PS4",2,{174,145,255,alpha});
         SDL_RenderPresent(r);SDL_UpdateWindowSurface(window);return;
     }
-    fill(r,0,0,W,5,{145,91,255,255});
+    renderReferenceBackground(r, now);
+    fill(r,0,0,W,5,{145,91,255,210});
     text(r,38,30,"HORIZON",4,{245,240,255,255});
     text(r,40,67,UI_ONLY_BUILD?"UI PREVIEW BUILD":"JAVA EDITION",1,{160,139,205,255});
     const char* tabs[]={"HOME","WORLDS","MULTI","PACKS","SETTINGS"};
